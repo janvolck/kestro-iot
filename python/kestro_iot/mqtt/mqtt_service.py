@@ -1,7 +1,7 @@
 import logging
+from configparser import ConfigParser
 import paho.mqtt.client as mqtt
 
-from configparser import ConfigParser
 from ..peripherals.peripheral_service import PeripheralService
 from ..peripherals.gpio.base_gpio import GpioPinStateChangedEvent
 from ..peripherals.sensors.base_sensor import SensorStatusChangedEvent
@@ -101,7 +101,7 @@ class MqttService:
             self._mqtt.connect_async(mqtt_host, mqtt_port)
 
     def _mqtt_on_connect(
-        self, client: mqtt.Client, userdata, flags, reason_code, properties
+        self, client: mqtt.Client, _userdata, _flags, reason_code, _properties
     ):
         self.__log.debug(f"Connected with result code {reason_code}")
 
@@ -144,16 +144,21 @@ class MqttService:
         for topic, payload in self._mqtt_birth_messages.items():
             client.publish(topic, payload, retain=True)
 
-    def _mqtt_on_connect_fail(self, client: mqtt.Client, userdata):
+    def _mqtt_on_connect_fail(self, _client: mqtt.Client, _userdata):
         self.__log.debug(f"Connect failed")
 
     def _mqtt_on_disconnect(
-        self, client: mqtt.Client, userdata, disconnect_flags, reason_code, properties
+        self,
+        _client: mqtt.Client,
+        _userdata,
+        _disconnect_flags,
+        reason_code,
+        _properties,
     ):
         self.__log.debug(f"Disconnected with result code {reason_code}")
 
     def _mqtt_on_message(
-        self, client: mqtt.Client, userdata, message: mqtt.MQTTMessage
+        self, _client: mqtt.Client, _userdata, message: mqtt.MQTTMessage
     ):
         self.__log.debug(f"New message received {message.topic}:{message.payload}")
 

@@ -1,5 +1,6 @@
-from flask import Blueprint, jsonify, abort, request
 from typing import Optional
+
+from flask import Blueprint, Response, abort, jsonify
 
 from ...peripherals.peripheral_service import PeripheralService
 
@@ -8,55 +9,52 @@ peripheral_service: Optional[PeripheralService] = None
 api = Blueprint("kestro_peripherals", __name__, url_prefix="/api/kestro/peripherals")
 
 
-@api.route("/gpios")
-def gpios_status():
-    if not peripheral_service:
+def _get_peripheral_service() -> PeripheralService:
+    service = peripheral_service
+    if service is None:
         abort(500)
+    return service
 
-    return jsonify(peripheral_service.gpio().status())
+
+@api.route("/gpios")
+def gpios_status() -> Response:
+    service = _get_peripheral_service()
+    return jsonify(service.gpio().status())
 
 
 @api.route("/gpios/<string:pin_id>")
-def gpio_pin_status(pin_id):
-    if not peripheral_service:
-        abort(500)
-
-    return jsonify(peripheral_service.gpio().get_pin_state(pin_id))
+def gpio_pin_status(pin_id: str) -> Response:
+    service = _get_peripheral_service()
+    return jsonify(service.gpio().get_pin_state(pin_id))
 
 
 @api.route("/gpios/<string:pin_id>/on", methods=["POST"])
-def on(pin_id):
-    if not peripheral_service:
-        abort(500)
-
-    peripheral_service.gpio().enable(pin_id)
+def on(pin_id: str) -> tuple[str, int]:
+    service = _get_peripheral_service()
+    service.gpio().enable(pin_id)
     return ("", 204)
 
 
 @api.route("/gpios/<string:pin_id>/off", methods=["POST"])
-def off(pin_id):
-    if not peripheral_service:
-        abort(500)
-
-    peripheral_service.gpio().disable(pin_id)
+def off(pin_id: str) -> tuple[str, int]:
+    service = _get_peripheral_service()
+    service.gpio().disable(pin_id)
     return ("", 204)
 
 
 @api.route("/gpios/<string:pin_id>/toggle", methods=["POST"])
-def toggle(pin_id):
-    if not peripheral_service:
-        abort(500)
-
-    peripheral_service.gpio().toggle(pin_id)
+def toggle(pin_id: str) -> tuple[str, int]:
+    service = _get_peripheral_service()
+    service.gpio().toggle(pin_id)
     return ("", 204)
 
-@api.route("/sensors")
-def sensors_status():
-    if not peripheral_service:
-        abort(500)
 
-    if not peripheral_service.sensors():
+@api.route("/sensors")
+def sensors_status() -> Response:
+    service = _get_peripheral_service()
+
+    if not service.sensors():
         abort(404)
 
-    return jsonify(peripheral_service.sensors().status())
+    return jsonify(service.sensors().status())
 

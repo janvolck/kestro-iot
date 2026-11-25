@@ -1,3 +1,76 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "kestro-iot"
+version = "1.0.0"
+description = "Abstraction layer for network devices that provide access to sensors, displays and I/Os over REST and MQTT"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [
+    { name = "Jan Volckaert", email = "janvolck@gmail.com" },
+]
+keywords = [
+    "kestro",
+    "iot",
+    "raspberrypi",
+    "odroid",
+    "mqtt",
+    "home-assistant",
+    "node-red",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "adafruit-blinka",
+    "adafruit-blinka-displayio",
+    "adafruit-circuitpython-dht",
+    "adafruit-circuitpython-display-text",
+    "adafruit_circuitpython_displayio_ssd1306",
+    "adafruit_circuitpython_ds18x20",
+    "adafruit-circuitpython-hcsr04",
+    "adafruit-circuitpython-ina260",
+    "adafruit-circuitpython-mcp230xx",
+    "chevron",
+    "colorama",
+    "flask",
+    "flask-cors",
+    "flask-jsonpify",
+    "flask-restful",
+    "flask-sqlalchemy",
+    "gpiod",
+    "paho-mqtt",
+    "paramiko",
+    "py-spy",
+    "pyairstage",
+    "sdbus-networkmanager",
+    "smbus2",
+    "sysv_ipc",
+    "waitress",
+    "zeroconf",
+]
+
+[project.urls]
+Homepage = "https://www.github.com/janvolck/kestro-iot"
+
+[project.scripts]
+kestro_iot = "kestro_iot.command_line:main"
+
+[tool.setuptools]
+package-dir = { "" = "python" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.setuptools.package-data]
+"*" = [
+    "webapp/schema.sql",
+    "webapp/templates/*.html",
+    "webapp/templates/*.htm",
+    "static/*.*",
+    "README.md",
+]

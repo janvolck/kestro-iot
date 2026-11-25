@@ -1,3 +1,5 @@
+from configparser import ConfigParser
+
 from .base_gpio import (
     BaseGpio,
     GpioStatusChangedSubscriber,
@@ -5,8 +7,6 @@ from .base_gpio import (
     GpioStatusChangedEvent,
     GpioPinStateChangedEvent,
 )
-from configparser import ConfigParser
-from collections.abc import Iterable
 
 class GpioManager:
 

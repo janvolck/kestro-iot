@@ -1,7 +1,9 @@
+from configparser import ConfigParser
+from typing import Optional
+
 import board
 import digitalio
 
-from configparser import ConfigParser
 from .base_gpio import BaseGpio
 
 
@@ -16,10 +18,8 @@ class BoardGpio(BaseGpio):
         self.__pins: dict[str, digitalio.DigitalInOut] = {}
 
         for pin_id in self._configuration:
-            from typing import Optional
             board_pin: Optional[digitalio.Pin] = None
             gpio_config = None
-            from typing import Optional
             gpio_id: str = ""
             gpio_mode: Optional[str] = None
             gpio_state: Optional[digitalio.Pull] = None
