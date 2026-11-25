@@ -14,7 +14,15 @@ sudo apt install -y i2c-tools vim libfreetype6-dev libjpeg-dev libopenjp2-7 libs
 sudo systemctl mask systemd-networkd.socket --now
 sudo systemctl mask systemd-networkd.service --now
 sudo systemctl enable NetworkManager --now
-sudo nmcli connection add type ethernet con-name dhcp ipv4.method auto
+
+if ! command -v nmcli >/dev/null 2>&1; then
+  echo "nmcli was not found after installing network-manager" >&2
+  exit 1
+fi
+
+if ! sudo nmcli connection show dhcp >/dev/null 2>&1; then
+  sudo nmcli connection add type ethernet con-name dhcp ipv4.method auto || exit 1
+fi
 
 
 # Python environment
@@ -29,11 +37,30 @@ fi
 "$python_env/bin/python" -m pip install --upgrade pip || exit 1
 "$python_env/bin/python" -m pip install "$script_dir" || exit 1
 
-sudo addgroup gpio
-sudo addgroup kestro
-sudo usermod -a -G gpio "$target_user"
-sudo usermod -a -G i2c "$target_user"
-sudo usermod -a -G kestro "$target_user"
+ensure_group() {
+  local group=$1
+  if ! getent group "$group" >/dev/null; then
+    sudo addgroup "$group" || return 1
+  fi
+}
+
+ensure_user_group() {
+  local group=$1
+  local groups
+  groups=$(id -nG "$target_user") || return 1
+  case " $groups " in
+    *" $group "*) ;;
+    *) sudo usermod -a -G "$group" "$target_user" || return 1 ;;
+  esac
+}
+
+for group in gpio kestro; do
+  ensure_group "$group" || exit 1
+done
+
+for group in gpio i2c kestro; do
+  ensure_user_group "$group" || exit 1
+done
 
 service_temp=$(mktemp) || exit 1
 trap 'rm -f "$service_temp"' EXIT
@@ -52,4 +79,12 @@ fi
 
 sudo systemctl daemon-reload || exit 1
 
-echo "Installed kestro-iot.service. See its comments for the enable command."
+if ! sudo systemctl is-enabled --quiet kestro-iot.service; then
+  sudo systemctl enable kestro-iot.service || exit 1
+fi
+
+if ! sudo systemctl is-active --quiet kestro-iot.service; then
+  sudo systemctl start kestro-iot.service || exit 1
+fi
+
+echo "Installed, enabled, and started kestro-iot.service."
