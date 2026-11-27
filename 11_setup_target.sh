@@ -62,29 +62,4 @@ for group in gpio i2c kestro; do
   ensure_user_group "$group" || exit 1
 done
 
-service_temp=$(mktemp) || exit 1
-trap 'rm -f "$service_temp"' EXIT
-
-if ! "$python_env/bin/python" "$script_dir/systemd/render_service.py" \
-    "$target_user" "$target_home" > "$service_temp"; then
-  echo "Failed to render the systemd service template" >&2
-  exit 1
-fi
-
-if ! sudo install -D -m 0644 "$service_temp" \
-    /etc/systemd/system/kestro-iot.service; then
-  echo "Failed to install the systemd service" >&2
-  exit 1
-fi
-
-sudo systemctl daemon-reload || exit 1
-
-if ! sudo systemctl is-enabled --quiet kestro-iot.service; then
-  sudo systemctl enable kestro-iot.service || exit 1
-fi
-
-if ! sudo systemctl is-active --quiet kestro-iot.service; then
-  sudo systemctl start kestro-iot.service || exit 1
-fi
-
-echo "Installed, enabled, and started kestro-iot.service."
+"$script_dir/install_service.sh" || exit 1
