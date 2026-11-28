@@ -33,6 +33,9 @@ class DisplayManager:
     def add(self, id: str, driver: BaseDisplay):
         self._devices[id] = driver
 
+    def configured_devices(self) -> list[str]:
+        return list(self._devices)
+
     def remove(self, id: str):
         self._devices.pop(id)
 

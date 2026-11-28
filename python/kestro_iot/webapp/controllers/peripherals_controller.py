@@ -58,3 +58,13 @@ def sensors_status() -> Response:
 
     return jsonify(service.sensors().status())
 
+
+@api.route("/summary")
+def peripherals_summary() -> Response:
+    service = _get_peripheral_service()
+    return jsonify(
+        gpio=service.gpio().configured_devices(),
+        sensors=service.sensors().configured_devices(),
+        displays=service.displays().configured_devices(),
+    )
+

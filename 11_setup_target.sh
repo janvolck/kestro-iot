@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 target_user=$(id -un)
@@ -62,4 +63,4 @@ for group in gpio i2c kestro; do
   ensure_user_group "$group" || exit 1
 done
 
-"$script_dir/install_service.sh" || exit 1
+"$script_dir/12_install_systemd_unit.sh"

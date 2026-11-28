@@ -1,39 +1,34 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-script=$(realpath $0)
-script_dir=$(dirname $script)
-angular_dir=${script_dir}/angular
-python_dir=${script_dir}/python
-current_dir=$(pwd)
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+angular_dir="$script_dir/angular"
+webapp_dir="$script_dir/python/kestro_iot/webapp"
+build_dir="$angular_dir/dist/angular"
 
-cd ${angular_dir}
-# ng build --configuration=raspberrypi
-ng build
-
-rc=$?
-if [ ! $rc ]; then
-    echo "failed to build angular"
-    cd ${current_dir}
-    exit 1
+if ! command -v npm >/dev/null 2>&1; then
+  echo "npm is required to build the Angular site" >&2
+  exit 1
 fi
 
-
-echo "frontend build finished"
-rm -rf ${python_dir}/kestro/webapp/templates/*
-rm -rf ${python_dir}/kestro/webapp/static/*
-
-mv ${angular_dir}/dist/frontend/index.html ${python_dir}/kestro/webapp/templates/
-mv ${angular_dir}/dist/frontend/* ${python_dir}/kestro/webapp/static/
-
-cd ${python_dir}
-
-pip3 install .
-rc=$?
-if [ ! $rc ]; then
-    echo "failed to build python"
-    cd ${current_dir}
-    exit 1
+if [[ ! -x "$angular_dir/node_modules/.bin/ng" ]]; then
+  echo "Angular dependencies are missing; run 'npm ci' in $angular_dir first" >&2
+  exit 1
 fi
 
-echo "python build finished"
-cd ${current_dir}
+npm --prefix "$angular_dir" run build
+
+if [[ ! -f "$build_dir/index.html" ]]; then
+  echo "Angular build did not produce $build_dir/index.html" >&2
+  exit 1
+fi
+
+mkdir -p "$webapp_dir/templates" "$webapp_dir/static"
+cp -- "$build_dir/index.html" "$webapp_dir/templates/index.html"
+for asset in "$build_dir"/*; do
+  [[ -e "$asset" ]] || continue
+  [[ ${asset##*/} == index.html ]] && continue
+  cp -a -- "$asset" "$webapp_dir/static/"
+done
+
+echo "Angular frontend built and copied into the Python web application."

@@ -12,7 +12,7 @@ service_temp=$(mktemp) || exit 1
 trap 'rm -f "$service_temp"' EXIT
 
 cat > "$service_temp" <<EOF
-# Enabled and started by install_service.sh.
+# Managed by 13_install_target.sh.
 
 [Unit]
 Description=Kestro IoT Services

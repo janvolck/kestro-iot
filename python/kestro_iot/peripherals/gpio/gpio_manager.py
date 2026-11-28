@@ -66,6 +66,9 @@ class GpioManager:
     def add(self, id: str, device: BaseGpio):
         self._devices[id] = device
 
+    def configured_devices(self) -> list[str]:
+        return list(self._devices)
+
     def remove(self, id: str):
         self._devices.pop(id)
 
