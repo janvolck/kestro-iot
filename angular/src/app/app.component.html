@@ -1,12 +1,24 @@
 <div class="dashboard">
   <header class="topbar">
     <a class="brand" href="/" aria-label="Kestro IoT home">
-      <span class="brand-mark">K</span>
+      <img class="brand-mark" src="assets/logo/kestro-logo.svg" alt="">
       <span class="brand-name">Kestro <strong>IoT</strong></span>
     </a>
-    <div class="topbar-status" [class.online]="applicationState === 'online'" [class.offline]="applicationState === 'offline'" role="status" aria-live="polite">
-      <span class="status-dot"></span>
-      {{ applicationState === 'online' ? 'Application online' : applicationState === 'offline' ? 'Application offline' : 'Checking status' }}
+    <div class="topbar-actions">
+      <div class="topbar-status" [class.online]="applicationState === 'online'" [class.offline]="applicationState === 'offline'" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        {{ applicationState === 'online' ? 'Application online' : applicationState === 'offline' ? 'Application offline' : 'Checking status' }}
+      </div>
+      <button class="restart-button" type="button"
+              (click)="restartApplication()"
+              [disabled]="applicationRestarting"
+              [attr.aria-label]="applicationRestarting ? 'Restarting application' : 'Restart application'"
+              [title]="applicationRestartMessage || 'Restart application'">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.5 8A8.5 8.5 0 1 1 12 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M12 1.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -104,6 +116,84 @@
           {{ lastChecked ? 'No GPIO channels are reporting a state.' : 'Waiting for GPIO status…' }}
         </p>
       </article>
+    </section>
+
+    <section class="section network-section" aria-labelledby="network-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">NETWORK MANAGER</p>
+          <h2 id="network-title">Network connections</h2>
+        </div>
+        <span class="live-indicator" *ngIf="!networkError"><span class="status-dot"></span>Live</span>
+      </div>
+
+      <p class="error-message" *ngIf="networkError" role="alert">
+        NetworkManager connections are unavailable.
+      </p>
+
+      <div class="network-grid" *ngIf="!networkError">
+        <article class="detail-card network-list">
+          <ul class="data-list">
+            <li class="network-row" *ngFor="let connection of networkConnections"
+                [class.selected]="selectedNetworkConnection?.uuid === connection.uuid"
+                [class.active-row]="connection.active"
+                (click)="selectNetworkConnection(connection)">
+              <span>
+                {{ connection.id || 'Unnamed connection' }}
+                <small>{{ connection.type || 'unknown' }}</small>
+                <small class="active-label" *ngIf="connection.active">Active</small>
+              </span>
+              <strong>{{ connection.interface_name || 'Any interface' }}</strong>
+            </li>
+          </ul>
+          <p class="empty-state" *ngIf="networkConnections.length === 0">
+            {{ lastChecked ? 'No NetworkManager connections found.' : 'Loading connections…' }}
+          </p>
+        </article>
+
+        <article class="detail-card network-editor" *ngIf="selectedNetworkConnection">
+          <h3>{{ selectedNetworkConnection.id || 'Edit connection' }}</h3>
+          <label>
+            Connection name
+            <input type="text" [(ngModel)]="selectedNetworkConnection.id" name="networkId">
+          </label>
+          <label>
+            Interface name
+            <input type="text" [(ngModel)]="selectedNetworkConnection.interface_name"
+                   name="networkInterface" placeholder="Use any interface">
+          </label>
+          <label>
+            IPv4 method
+            <select [(ngModel)]="selectedNetworkConnection.ipv4_method" name="networkIpv4Method">
+              <option value="auto">Automatic (DHCP)</option>
+              <option value="manual">Manual</option>
+              <option value="link-local">Link-local</option>
+              <option value="disabled">Disabled</option>
+              <option value="shared">Shared</option>
+            </select>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" [(ngModel)]="selectedNetworkConnection.autoconnect" name="networkAutoconnect">
+            Connect automatically
+          </label>
+          <div class="network-actions">
+            <button type="button" (click)="saveNetworkConnection()" [disabled]="networkSaving">
+              {{ networkSaving ? 'Saving…' : 'Save connection' }}
+            </button>
+            <button class="delete-button" type="button"
+                    (click)="deleteNetworkConnection()"
+                    [disabled]="networkDeleting">
+              {{ networkDeleting ? 'Deleting…' : 'Delete' }}
+            </button>
+            <span class="save-message" [class.error]="networkSaveMessage.includes('Could')">
+              {{ networkSaveMessage }}
+            </span>
+            <span class="save-message" [class.error]="networkDeleteMessage.includes('Could')">
+              {{ networkDeleteMessage }}
+            </span>
+          </div>
+        </article>
+      </div>
     </section>
   </main>
 

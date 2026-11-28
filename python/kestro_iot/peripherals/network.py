@@ -1,9 +1,12 @@
 import sdbus
 from sdbus_async.networkmanager import (
+    ActiveConnection,
     IPv4Config,
     NetworkDeviceGeneric,
     NetworkManager,
     NetworkManagerBaseError,
+    NetworkConnectionSettings,
+    NetworkManagerSettings,
 )
 import logging
 
@@ -51,6 +54,126 @@ class Network:
 
             if name:
                 self._iface_names[interface] = name
+
+    @staticmethod
+    def _plain_value(value: Any) -> Any:
+        if isinstance(value, tuple) and len(value) == 2 and isinstance(value[0], str):
+            value = value[1]
+
+        if isinstance(value, bytes):
+            return value.decode("utf-8", errors="replace")
+        if isinstance(value, (list, tuple)):
+            return [Network._plain_value(item) for item in value]
+        if isinstance(value, dict):
+            return {key: Network._plain_value(item) for key, item in value.items()}
+        return value
+
+    @staticmethod
+    def _variant(signature: str, value: Any) -> Tuple[str, Any]:
+        if signature == "b":
+            value = bool(value)
+        elif signature in ("i", "u", "n", "q", "x", "t"):
+            value = int(value)
+        elif signature == "s" and not isinstance(value, str):
+            value = str(value)
+        return (signature, value)
+
+    async def connections(self) -> List[Dict[str, Any]]:
+        dbus = sdbus.sd_bus_open_system()
+        try:
+            settings = NetworkManagerSettings(dbus)
+            network_manager = NetworkManager(dbus)
+            active_paths = await network_manager.active_connections
+            active_connection_paths = set()
+            for active_path in active_paths:
+                active = ActiveConnection(active_path, dbus)
+                active_connection_paths.add(await active.connection)
+
+            connections = []
+            for path in await settings.connections:
+                connection = NetworkConnectionSettings(path, dbus)
+                raw = await connection.get_settings()
+                connection_data = raw.get("connection", {})
+                ipv4_data = raw.get("ipv4", {})
+                connections.append({
+                    "path": path,
+                    "active": path in active_connection_paths,
+                    "id": self._plain_value(connection_data.get("id", ("s", ""))),
+                    "uuid": self._plain_value(connection_data.get("uuid", ("s", ""))),
+                    "type": self._plain_value(connection_data.get("type", ("s", ""))),
+                    "interface_name": self._plain_value(connection_data.get("interface-name", ("s", ""))),
+                    "autoconnect": self._plain_value(connection_data.get("autoconnect", ("b", True))),
+                    "ipv4_method": self._plain_value(ipv4_data.get("method", ("s", "auto"))),
+                })
+            return sorted(connections, key=lambda item: str(item["id"]).lower())
+        finally:
+            dbus.close()
+
+    async def connection(self, uuid: str) -> Dict[str, Any]:
+        dbus = sdbus.sd_bus_open_system()
+        try:
+            settings = NetworkManagerSettings(dbus)
+            path = await settings.get_connection_by_uuid(uuid)
+            connection = NetworkConnectionSettings(path, dbus)
+            raw = await connection.get_settings()
+            plain = self._plain_value(raw)
+            plain["path"] = path
+            return plain
+        finally:
+            dbus.close()
+
+    async def update_connection(self, uuid: str, changes: Dict[str, Any]) -> Dict[str, Any]:
+        dbus = sdbus.sd_bus_open_system()
+        try:
+            settings = NetworkManagerSettings(dbus)
+            path = await settings.get_connection_by_uuid(uuid)
+            connection = NetworkConnectionSettings(path, dbus)
+            raw = await connection.get_settings()
+
+            if "id" in changes:
+                raw.setdefault("connection", {})["id"] = ("s", str(changes["id"]))
+            if "interface_name" in changes:
+                raw.setdefault("connection", {})["interface-name"] = (
+                    "s",
+                    str(changes["interface_name"]),
+                )
+            if "autoconnect" in changes:
+                raw.setdefault("connection", {})["autoconnect"] = (
+                    "b",
+                    bool(changes["autoconnect"]),
+                )
+            if "ipv4_method" in changes:
+                raw.setdefault("ipv4", {})["method"] = (
+                    "s",
+                    str(changes["ipv4_method"]),
+                )
+
+            await connection.update(raw)
+            raw = await connection.get_settings()
+            connection_data = raw.get("connection", {})
+            ipv4_data = raw.get("ipv4", {})
+            return {
+                "path": path,
+                "active": False,
+                "id": self._plain_value(connection_data.get("id", ("s", ""))),
+                "uuid": self._plain_value(connection_data.get("uuid", ("s", ""))),
+                "type": self._plain_value(connection_data.get("type", ("s", ""))),
+                "interface_name": self._plain_value(connection_data.get("interface-name", ("s", ""))),
+                "autoconnect": self._plain_value(connection_data.get("autoconnect", ("b", True))),
+                "ipv4_method": self._plain_value(ipv4_data.get("method", ("s", "auto"))),
+            }
+        finally:
+            dbus.close()
+
+    async def delete_connection(self, uuid: str) -> None:
+        dbus = sdbus.sd_bus_open_system()
+        try:
+            settings = NetworkManagerSettings(dbus)
+            path = await settings.get_connection_by_uuid(uuid)
+            connection = NetworkConnectionSettings(path, dbus)
+            await connection.delete()
+        finally:
+            dbus.close()
 
     async def refresh(self):
         address = None

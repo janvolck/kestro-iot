@@ -23,7 +23,7 @@ User=$service_user
 Environment="KESTRO_CONFIG=/etc/kestro/kestro.ini"
 ExecStart="$service_home/.kestro/python/bin/waitress-serve" --call kestro_iot:create_app
 RestartSec=5s
-Restart=on-failure
+Restart=always
 
 [Install]
 WantedBy=multi-user.target

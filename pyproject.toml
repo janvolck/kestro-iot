@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kestro-iot"
-version = "1.0.0"
+version = "1.0.1"
 description = "Abstraction layer for network devices that provide access to sensors, displays and I/Os over REST and MQTT"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -72,5 +72,6 @@ where = ["python"]
     "webapp/templates/*.html",
     "webapp/templates/*.htm",
     "static/*.*",
+    "static/assets/logo/*",
     "README.md",
 ]

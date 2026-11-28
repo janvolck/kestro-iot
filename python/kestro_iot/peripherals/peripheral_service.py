@@ -102,6 +102,9 @@ class PeripheralService:
     def sensors(self) -> SensorManager:
         return self._sensors
 
+    def network(self) -> Network:
+        return self._network
+
     def start(self):
         if not self._aborted:
             self._worker.start()
