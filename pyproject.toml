@@ -45,7 +45,6 @@ dependencies = [
     "paho-mqtt",
     "paramiko",
     "py-spy",
-    "pyairstage",
     "sdbus-networkmanager",
     "smbus2",
     "sysv_ipc",
