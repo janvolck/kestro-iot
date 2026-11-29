@@ -1,7 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { forkJoin, of, Subject, timer } from 'rxjs';
-import { catchError, switchMap, takeUntil } from 'rxjs/operators';
+import { BehaviorSubject, forkJoin, of, Subject, timer } from 'rxjs';
+import { catchError, distinctUntilChanged, filter, switchMap, takeUntil } from 'rxjs/operators';
+
+type RefreshInterval = 1 | 5 | 10 | 15 | 20 | 25 | 30;
+type ThemePreference = 'system' | 'light' | 'dark';
 
 interface ApplicationStatus {
   version: string;
@@ -48,10 +51,25 @@ interface NetworkConnection {
   ipv4_method: string;
 }
 
+interface NetworkConnectionStatus {
+  id: string;
+  uuid: string;
+  type: string;
+  interface_name: string;
+  active: boolean;
+}
+
 interface PinStatus {
   name: string;
   kind: string;
   value: string;
+}
+
+interface ApplicationLogEntry {
+  timestamp: string;
+  level: string;
+  logger: string;
+  message: string;
 }
 
 @Component({
@@ -60,7 +78,12 @@ interface PinStatus {
 })
 export class AppComponent implements OnInit, OnDestroy {
   private readonly destroyed = new Subject<void>();
+  private readonly refreshInterval = new BehaviorSubject<RefreshInterval>(10);
+  private systemThemeQuery: MediaQueryList | null = null;
 
+  refreshIntervalSeconds: RefreshInterval = 10;
+  themePreference: ThemePreference = 'system';
+  brandLogoUrl = 'assets/logo/kestro-logo-light-theme.svg';
   applicationState: 'checking' | 'online' | 'offline' = 'checking';
   applicationVersion = '';
   applicationStatus = '';
@@ -72,11 +95,23 @@ export class AppComponent implements OnInit, OnDestroy {
   networkSaveMessage = '';
   networkDeleting = false;
   networkDeleteMessage = '';
+  networkConfigError = false;
+  networkAdminLoggingIn = false;
+  networkAdminUsername = '';
+  networkAdminPassword = '';
+  networkAdminAuthorized = false;
+  networkAdminError = '';
+  showLoginDialog = false;
+  showUserMenu = false;
   applicationRestarting = false;
   applicationRestartMessage = '';
+  showLogs = false;
+  logsUnavailable = false;
+  applicationLogs: ApplicationLogEntry[] = [];
   lastChecked: Date | null = null;
   readings: Reading[] = [];
   pinStatuses: PinStatus[] = [];
+  networkStatusConnections: NetworkConnectionStatus[] = [];
   networkConnections: NetworkConnection[] = [];
   selectedNetworkConnection: NetworkConnection | null = null;
 
@@ -86,21 +121,63 @@ export class AppComponent implements OnInit, OnDestroy {
     { id: 'displays', name: 'Displays', description: 'Configured display devices', devices: [] }
   ];
 
+  private readonly onSystemThemeChange = (): void => {
+    if (this.themePreference === 'system') {
+      this.applyTheme();
+    }
+  };
+
   constructor(private readonly http: HttpClient) {}
 
   ngOnInit(): void {
-    timer(0, 10_000)
+    const storedTheme = window.localStorage.getItem('kestro-theme');
+    if (storedTheme === 'system' || storedTheme === 'light' || storedTheme === 'dark') {
+      this.themePreference = storedTheme;
+    }
+    this.systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    this.systemThemeQuery.addEventListener('change', this.onSystemThemeChange);
+    this.applyTheme();
+
+    timer(2_000, 3_000)
       .pipe(
-        switchMap(() => forkJoin({
-          application: this.http.get<ApplicationStatus>('/api/kestro/status').pipe(catchError(() => of(null))),
-          summary: this.http.get<PeripheralSummary>('/api/kestro/peripherals/summary').pipe(catchError(() => of(null))),
-          gpio: this.http.get<GpioStatus>('/api/kestro/peripherals/gpios').pipe(catchError(() => of(null))),
-          sensors: this.http.get<Record<string, unknown>>('/api/kestro/peripherals/sensors').pipe(catchError(() => of(null))),
-          network: this.http.get<NetworkConnection[]>('/api/kestro/peripherals/network').pipe(catchError(() => of(null)))
-        })),
+        filter(() => this.showLogs),
+        switchMap(() => this.http.get<{ logs: ApplicationLogEntry[] }>('/api/kestro/peripherals/logs')
+          .pipe(catchError((error: HttpErrorResponse) => {
+            if (error.status === 401) {
+              this.expireNetworkAdminSession();
+            }
+            return of(null);
+          }))),
         takeUntil(this.destroyed)
       )
-      .subscribe(({ application, summary, gpio, sensors, network }) => {
+      .subscribe((response) => this.updateLogs(response));
+
+    this.refreshInterval
+      .pipe(
+        distinctUntilChanged(),
+        switchMap((seconds) => timer(0, seconds * 1_000).pipe(
+          switchMap(() => forkJoin({
+            application: this.http.get<ApplicationStatus>('/api/kestro/status').pipe(catchError(() => of(null))),
+            summary: this.http.get<PeripheralSummary>('/api/kestro/peripherals/summary').pipe(catchError(() => of(null))),
+            gpio: this.http.get<GpioStatus>('/api/kestro/peripherals/gpios').pipe(catchError(() => of(null))),
+            sensors: this.http.get<Record<string, unknown>>('/api/kestro/peripherals/sensors').pipe(catchError(() => of(null))),
+            networkStatus: this.http.get<NetworkConnectionStatus[]>(
+              '/api/kestro/peripherals/network/status'
+            ).pipe(catchError(() => of(null))),
+            network: this.networkAdminAuthorized
+              ? this.http.get<NetworkConnection[]>('/api/kestro/peripherals/network')
+                .pipe(catchError((error: HttpErrorResponse) => {
+                  if (error.status === 401) {
+                    this.expireNetworkAdminSession();
+                  }
+                  return of(null);
+                }))
+              : of(null)
+          }))
+        )),
+        takeUntil(this.destroyed)
+      )
+      .subscribe(({ application, summary, gpio, sensors, networkStatus, network }) => {
         this.applicationState = application ? 'online' : 'offline';
         if (application && this.applicationRestarting) {
           this.applicationRestarting = false;
@@ -139,29 +216,134 @@ export class AppComponent implements OnInit, OnDestroy {
               value: this.formatValue(value)
             }))
           : [];
-        this.networkError = network === null;
-        this.networkConnections = network ?? [];
-
-        if (this.selectedNetworkConnection) {
-          const selected = this.networkConnections.find(
-            (connection) => connection.uuid === this.selectedNetworkConnection?.uuid
-          );
-          if (selected) {
-            this.selectedNetworkConnection = { ...selected };
-          }
-        } else if (this.networkConnections.length > 0) {
-          this.selectedNetworkConnection = { ...this.networkConnections[0] };
+        this.networkError = networkStatus === null;
+        if (networkStatus !== null) {
+          this.networkStatusConnections = networkStatus;
+        }
+        this.networkConfigError = this.networkAdminAuthorized && network === null;
+        if (this.networkAdminAuthorized && network !== null) {
+          this.updateNetworkConnections(network);
         }
       });
   }
 
   ngOnDestroy(): void {
+    this.systemThemeQuery?.removeEventListener('change', this.onSystemThemeChange);
     this.destroyed.next();
     this.destroyed.complete();
   }
 
+  toggleLogs(): void {
+    if (!this.networkAdminAuthorized) {
+      return;
+    }
+
+    this.showLogs = !this.showLogs;
+    if (this.showLogs) {
+      this.refreshLogs();
+    }
+  }
+
+  toggleAccountMenu(): void {
+    if (!this.networkAdminAuthorized) {
+      this.showLoginDialog = true;
+      this.showUserMenu = false;
+      return;
+    }
+
+    this.showUserMenu = !this.showUserMenu;
+  }
+
+  closeLoginDialog(): void {
+    if (this.networkAdminLoggingIn) {
+      return;
+    }
+
+    this.showLoginDialog = false;
+    this.networkAdminPassword = '';
+  }
+
+  setRefreshInterval(seconds: RefreshInterval): void {
+    this.refreshIntervalSeconds = seconds;
+    this.refreshInterval.next(seconds);
+  }
+
+  setThemePreference(preference: ThemePreference): void {
+    this.themePreference = preference;
+    window.localStorage.setItem('kestro-theme', preference);
+    this.applyTheme();
+  }
+
+  private applyTheme(): void {
+    const isDark = this.themePreference === 'dark' ||
+      (this.themePreference === 'system' && this.systemThemeQuery?.matches === true);
+    const theme = isDark ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    this.brandLogoUrl = `assets/logo/kestro-logo-${theme}-theme.svg`;
+
+    const favicon = document.querySelector<HTMLLinkElement>('#app-favicon');
+    if (favicon) {
+      favicon.href = `assets/logo/kestro-favicon-${theme}-theme.svg`;
+    }
+  }
+
+  private refreshLogs(): void {
+    this.http.get<{ logs: ApplicationLogEntry[] }>('/api/kestro/peripherals/logs')
+      .pipe(catchError((error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          this.expireNetworkAdminSession();
+        }
+        return of(null);
+      }))
+      .subscribe((response) => this.updateLogs(response));
+  }
+
+  private refreshNetworkConnections(): void {
+    this.http.get<NetworkConnection[]>('/api/kestro/peripherals/network')
+      .subscribe({
+        next: (connections) => {
+          if (this.networkAdminAuthorized) {
+            this.updateNetworkConnections(connections);
+          }
+        },
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) {
+            this.expireNetworkAdminSession();
+            return;
+          }
+          this.networkConfigError = true;
+        }
+      });
+  }
+
+  private updateNetworkConnections(connections: NetworkConnection[]): void {
+    this.networkConfigError = false;
+    this.networkConnections = connections;
+    if (this.selectedNetworkConnection) {
+      const selected = connections.find(
+        (connection) => connection.uuid === this.selectedNetworkConnection?.uuid
+      );
+      if (selected) {
+        this.selectedNetworkConnection = { ...selected };
+      }
+    } else if (connections.length > 0) {
+      this.selectedNetworkConnection = { ...connections[0] };
+    }
+  }
+
+  private updateLogs(response: { logs: ApplicationLogEntry[] } | null): void {
+    if (!this.networkAdminAuthorized) {
+      return;
+    }
+
+    this.logsUnavailable = response === null;
+    if (response) {
+      this.applicationLogs = response.logs;
+    }
+  }
+
   restartApplication(): void {
-    if (this.applicationRestarting) {
+    if (!this.networkAdminAuthorized || this.applicationRestarting) {
       return;
     }
 
@@ -172,8 +354,12 @@ export class AppComponent implements OnInit, OnDestroy {
         this.applicationState = 'offline';
         this.applicationRestartMessage = 'Restarting application';
       },
-      error: () => {
+      error: (error: HttpErrorResponse) => {
         this.applicationRestarting = false;
+        if (error.status === 401) {
+          this.expireNetworkAdminSession();
+          return;
+        }
         this.applicationRestartMessage = 'Could not restart application';
       }
     });
@@ -197,8 +383,58 @@ export class AppComponent implements OnInit, OnDestroy {
     this.networkDeleteMessage = '';
   }
 
+  selectNetworkConnectionByUuid(uuid: string): void {
+    if (!this.networkAdminAuthorized) {
+      return;
+    }
+
+    const connection = this.networkConnections.find((item) => item.uuid === uuid);
+    if (connection) {
+      this.selectNetworkConnection(connection);
+    }
+  }
+
+  loginNetworkAdmin(): void {
+    if (this.networkAdminLoggingIn) {
+      return;
+    }
+
+    this.networkAdminError = '';
+    this.networkAdminLoggingIn = true;
+    this.http.post(
+      '/api/kestro/peripherals/network/auth',
+      {},
+      { headers: this.sudoLoginHeaders() }
+    ).subscribe({
+      next: () => {
+        this.networkAdminLoggingIn = false;
+        this.networkAdminAuthorized = true;
+        this.networkAdminPassword = '';
+        this.showLoginDialog = false;
+        this.showUserMenu = true;
+        this.refreshNetworkConnections();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.networkAdminLoggingIn = false;
+        this.networkAdminPassword = '';
+        this.networkAdminError = this.networkRequestError(error);
+      }
+    });
+  }
+
+  logoutNetworkAdmin(): void {
+    this.showUserMenu = false;
+    this.http.post('/api/kestro/peripherals/network/logout', {})
+      .subscribe({
+        next: () => this.clearNetworkAdminState(''),
+        error: () => this.clearNetworkAdminState(
+          'Could not end the server session. Refresh the page before leaving this device.'
+        )
+      });
+  }
+
   deleteNetworkConnection(): void {
-    if (!this.selectedNetworkConnection || this.networkDeleting) {
+    if (!this.networkAdminAuthorized || !this.selectedNetworkConnection || this.networkDeleting) {
       return;
     }
 
@@ -209,10 +445,15 @@ export class AppComponent implements OnInit, OnDestroy {
 
     this.networkDeleting = true;
     this.networkDeleteMessage = '';
-    this.http.delete(`/api/kestro/peripherals/network/${encodeURIComponent(connection.uuid)}`)
+    this.http.delete(
+      `/api/kestro/peripherals/network/${encodeURIComponent(connection.uuid)}`
+    )
       .subscribe({
         next: () => {
           this.networkConnections = this.networkConnections.filter(
+            (item) => item.uuid !== connection.uuid
+          );
+          this.networkStatusConnections = this.networkStatusConnections.filter(
             (item) => item.uuid !== connection.uuid
           );
           this.selectedNetworkConnection = this.networkConnections.length > 0
@@ -220,8 +461,12 @@ export class AppComponent implements OnInit, OnDestroy {
             : null;
           this.networkDeleteMessage = 'Connection deleted';
         },
-        error: () => {
-          this.networkDeleteMessage = 'Could not delete connection';
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) {
+            this.expireNetworkAdminSession();
+            return;
+          }
+          this.networkDeleteMessage = `Could not delete connection: ${this.networkRequestError(error)}`;
         },
         complete: () => {
           this.networkDeleting = false;
@@ -230,7 +475,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   saveNetworkConnection(): void {
-    if (!this.selectedNetworkConnection) {
+    if (!this.networkAdminAuthorized || !this.selectedNetworkConnection) {
       return;
     }
 
@@ -251,10 +496,19 @@ export class AppComponent implements OnInit, OnDestroy {
         this.networkConnections = this.networkConnections.map((item) =>
           item.uuid === updated.uuid ? { ...updated, active: connection.active } : item
         );
+        this.networkStatusConnections = this.networkStatusConnections.map((item) =>
+          item.uuid === updated.uuid
+            ? { ...item, id: updated.id, interface_name: updated.interface_name }
+            : item
+        );
         this.networkSaveMessage = 'Connection saved';
       },
-      error: () => {
-        this.networkSaveMessage = 'Could not save connection';
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          this.expireNetworkAdminSession();
+          return;
+        }
+        this.networkSaveMessage = `Could not save connection: ${this.networkRequestError(error)}`;
       },
       complete: () => {
         this.networkSaving = false;
@@ -268,5 +522,55 @@ export class AppComponent implements OnInit, OnDestroy {
       kind,
       value: this.formatValue(pin.value)
     };
+  }
+
+  private sudoLoginHeaders(): HttpHeaders {
+    const encodedCredentials = new TextEncoder()
+      .encode(`${this.networkAdminUsername}:${this.networkAdminPassword}`);
+    const binaryCredentials = Array.from(
+      encodedCredentials,
+      (byte) => String.fromCharCode(byte)
+    ).join('');
+    const credentials = btoa(binaryCredentials);
+    return new HttpHeaders({ Authorization: `Basic ${credentials}` });
+  }
+
+  private networkRequestError(error: HttpErrorResponse): string {
+    if (error.status === 401) {
+      return 'invalid system username/password or the account lacks sudo access';
+    }
+    if (error.status === 403) {
+      return 'request was denied';
+    }
+    if (error.status === 503) {
+      return 'system sudo authentication is unavailable';
+    }
+    return 'request failed; see Application Logs for details';
+  }
+
+  private expireNetworkAdminSession(): void {
+    this.clearNetworkAdminState('Login session expired. Sign in again.');
+    this.showLoginDialog = true;
+  }
+
+  private clearNetworkAdminState(error: string): void {
+    this.networkAdminAuthorized = false;
+    this.showLoginDialog = false;
+    this.showUserMenu = false;
+    this.networkAdminLoggingIn = false;
+    this.networkAdminUsername = '';
+    this.networkAdminPassword = '';
+    this.networkAdminError = error;
+    this.applicationRestarting = false;
+    this.showLogs = false;
+    this.logsUnavailable = false;
+    this.applicationLogs = [];
+    this.networkConfigError = false;
+    this.networkConnections = [];
+    this.selectedNetworkConnection = null;
+    this.networkSaving = false;
+    this.networkDeleting = false;
+    this.networkSaveMessage = '';
+    this.networkDeleteMessage = '';
   }
 }

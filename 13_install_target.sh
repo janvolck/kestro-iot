@@ -29,15 +29,9 @@ fi
 
 "$script_dir/11_setup_target.sh"
 
-if ! sudo systemctl restart kestro-iot.service; then
-  sudo journalctl -u kestro-iot.service --no-pager -n 40 || true
-  echo "Failed to restart kestro-iot.service" >&2
-  exit 1
-fi
-
 if ! sudo systemctl is-active --quiet kestro-iot.service; then
   sudo journalctl -u kestro-iot.service --no-pager -n 40 || true
-  echo "kestro-iot.service is not active after restart" >&2
+  echo "kestro-iot.service is not active after setup" >&2
   exit 1
 fi
 

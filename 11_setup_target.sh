@@ -5,15 +5,40 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 target_user=$(id -un)
 target_home=$HOME
 python_env="$target_home/.kestro/python"
+package_source=${1:-$script_dir}
+
+if [[ $# -gt 1 || ! -e "$package_source" ]]; then
+  echo "Usage: $0 [package-directory-or-wheel]" >&2
+  exit 2
+fi
 
 # DEV system preparation
+policykit_candidate=$(apt-cache policy policykit-1 2>/dev/null |
+  sed -n 's/^  Candidate: //p')
+if [[ -n "$policykit_candidate" && "$policykit_candidate" != "(none)" ]]; then
+  polkit_packages=(policykit-1)
+else
+  polkit_packages=(polkitd pkexec)
+fi
+
 sudo apt install -y i2c-tools vim libfreetype6-dev libjpeg-dev libopenjp2-7 libsdl1.2-dev \
                    python3-dev python3-pip python3-venv build-essential \
                    apt-transport-https ca-certificates curl gnupg lsb-release nfs-common \
-                   git network-manager
+                   git network-manager "${polkit_packages[@]}"
 
-sudo systemctl mask systemd-networkd.socket --now
-sudo systemctl mask systemd-networkd.service --now
+mask_unit() {
+  local unit=$1
+  local state
+  state=$(sudo systemctl is-enabled "$unit" 2>/dev/null || true)
+  if [[ "$state" != "masked" ]]; then
+    sudo systemctl mask "$unit"
+  fi
+  sudo systemctl stop "$unit" 2>/dev/null || true
+}
+
+mask_unit systemd-networkd.socket
+mask_unit systemd-networkd.service
+sudo systemctl unmask NetworkManager
 sudo systemctl enable NetworkManager --now
 
 if ! command -v nmcli >/dev/null 2>&1; then
@@ -21,22 +46,23 @@ if ! command -v nmcli >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! sudo nmcli connection show dhcp >/dev/null 2>&1; then
+if sudo nmcli connection show dhcp >/dev/null 2>&1; then
+  sudo nmcli connection modify dhcp connection.autoconnect yes ipv4.method auto
+else
   sudo nmcli connection add type ethernet con-name dhcp ipv4.method auto || exit 1
 fi
 
 
 # Python environment
-if [ ! -e "$target_home/.kestro" ]; then
-  mkdir -p "$target_home/.kestro"
-fi
+mkdir -p "$target_home/.kestro"
 
 if [ ! -x "$python_env/bin/python" ]; then
   python3 -m venv "$python_env" || exit 1
 fi
 
 "$python_env/bin/python" -m pip install --upgrade pip || exit 1
-"$python_env/bin/python" -m pip install "$script_dir" || exit 1
+"$python_env/bin/python" -m pip install --upgrade "$package_source" || exit 1
+"$python_env/bin/python" -m pip install --force-reinstall --no-deps "$package_source" || exit 1
 
 ensure_group() {
   local group=$1
