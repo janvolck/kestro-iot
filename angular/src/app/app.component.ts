@@ -162,10 +162,10 @@ export class AppComponent implements OnInit, OnDestroy {
             gpio: this.http.get<GpioStatus>('/api/kestro/peripherals/gpios').pipe(catchError(() => of(null))),
             sensors: this.http.get<Record<string, unknown>>('/api/kestro/peripherals/sensors').pipe(catchError(() => of(null))),
             networkStatus: this.http.get<NetworkConnectionStatus[]>(
-              '/api/kestro/peripherals/network/status'
+              '/api/kestro/network/status'
             ).pipe(catchError(() => of(null))),
             network: this.networkAdminAuthorized
-              ? this.http.get<NetworkConnection[]>('/api/kestro/peripherals/network')
+              ? this.http.get<NetworkConnection[]>('/api/kestro/network')
                 .pipe(catchError((error: HttpErrorResponse) => {
                   if (error.status === 401) {
                     this.expireNetworkAdminSession();
@@ -299,7 +299,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private refreshNetworkConnections(): void {
-    this.http.get<NetworkConnection[]>('/api/kestro/peripherals/network')
+    this.http.get<NetworkConnection[]>('/api/kestro/network')
       .subscribe({
         next: (connections) => {
           if (this.networkAdminAuthorized) {
@@ -402,7 +402,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.networkAdminError = '';
     this.networkAdminLoggingIn = true;
     this.http.post(
-      '/api/kestro/peripherals/network/auth',
+      '/api/kestro/network/auth',
       {},
       { headers: this.sudoLoginHeaders() }
     ).subscribe({
@@ -424,7 +424,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   logoutNetworkAdmin(): void {
     this.showUserMenu = false;
-    this.http.post('/api/kestro/peripherals/network/logout', {})
+    this.http.post('/api/kestro/network/logout', {})
       .subscribe({
         next: () => this.clearNetworkAdminState(''),
         error: () => this.clearNetworkAdminState(
@@ -446,7 +446,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.networkDeleting = true;
     this.networkDeleteMessage = '';
     this.http.delete(
-      `/api/kestro/peripherals/network/${encodeURIComponent(connection.uuid)}`
+      `/api/kestro/network/${encodeURIComponent(connection.uuid)}`
     )
       .subscribe({
         next: () => {
@@ -483,7 +483,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.networkSaving = true;
     this.networkSaveMessage = '';
     this.http.put<NetworkConnection>(
-      `/api/kestro/peripherals/network/${encodeURIComponent(connection.uuid)}`,
+      `/api/kestro/network/${encodeURIComponent(connection.uuid)}`,
       {
         id: connection.id,
         interface_name: connection.interface_name,

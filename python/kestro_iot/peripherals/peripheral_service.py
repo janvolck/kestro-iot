@@ -4,7 +4,7 @@ import logging
 
 from configparser import ConfigParser
 from threading import Thread
-from .network import Network
+from ..network import NetworkService
 from .display.display_manager import DisplayManager
 from .gpio.gpio_manager import GpioManager
 from .gpio.base_gpio import (
@@ -21,7 +21,7 @@ class PeripheralService:
     """Initialises the configured peripherals and provides a
     central place to access and manipulate the initialised peripherals"""
 
-    def __init__(self):
+    def __init__(self, network_service: NetworkService):
         self.__log = logging.getLogger(__name__)
         self.__log.debug("PeripheralService created")
 
@@ -31,7 +31,7 @@ class PeripheralService:
         self._gpio_status_changed_observers: list[GpioStatusChangedSubscriber] = []
         self._pin_state_changed_observers: list[GpioPinStateChangedSubscriber] = []
 
-        self._network = Network()
+        self._network_service = network_service
         self._displays = DisplayManager()
         self._gpio = GpioManager()
         self._gpio.subscribe_to_status_changed(self._on_gpio_status_changed)  # type: ignore
@@ -50,7 +50,6 @@ class PeripheralService:
 
         config = ConfigParser()
         config.read(config_path)
-        self._network.load_config(config)
         self._displays.load_config(config)
         self._gpio.load_config(config)
         self._sensors.load_config(config)
@@ -102,9 +101,6 @@ class PeripheralService:
     def sensors(self) -> SensorManager:
         return self._sensors
 
-    def network(self) -> Network:
-        return self._network
-
     def start(self):
         if not self._aborted:
             self._worker.start()
@@ -121,9 +117,9 @@ class PeripheralService:
     async def _refresh_network(self):
         while not self._aborted:
             try:
-                await self._network.refresh()
+                await self._network_service.refresh()
 
-                addresses = self._network._addresses
+                addresses = self._network_service.addresses()
                 if len(addresses) <= 0:
                     self._network_address_last_rotate = None
                     self._network_addresses_index = -1

@@ -46,12 +46,12 @@ describe('AppComponent', () => {
 
     fixture.componentInstance.loginNetworkAdmin();
 
-    const login = httpMock.expectOne('/api/kestro/peripherals/network/auth');
+    const login = httpMock.expectOne('/api/kestro/network/auth');
     expect(login.request.headers.get('Authorization'))
       .toBe(`Basic ${btoa('jan:secret')}`);
     login.flush(null);
 
-    httpMock.expectOne('/api/kestro/peripherals/network').flush([]);
+    httpMock.expectOne('/api/kestro/network').flush([]);
     expect(fixture.componentInstance.networkAdminAuthorized).toBeTrue();
     expect(fixture.componentInstance.networkAdminPassword).toBe('');
     expect(fixture.componentInstance.showUserMenu).toBeTrue();
@@ -96,7 +96,7 @@ describe('AppComponent', () => {
       pulses: []
     });
     httpMock.expectOne('/api/kestro/peripherals/sensors').flush({ 'room.temperature': 21.5 });
-    httpMock.expectOne('/api/kestro/peripherals/network/status').flush([
+    httpMock.expectOne('/api/kestro/network/status').flush([
       {
         id: 'Home WiFi',
         uuid: 'home-uuid',

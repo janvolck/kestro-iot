@@ -1,10 +1,16 @@
 import os
 import secrets
+from configparser import ConfigParser
 from datetime import timedelta
 
 from .log_buffer import configure_application_logging
 from .webapp.webserver import WebServer
-from .webapp.controllers import kestro_controller, peripherals_controller
+from .webapp.controllers import (
+    kestro_controller,
+    network_controller,
+    peripherals_controller,
+)
+from .network import NetworkService
 from .peripherals.peripheral_service import PeripheralService
 from .mqtt.mqtt_service import MqttService
 
@@ -14,7 +20,11 @@ def create_app():
 
     configure_application_logging()
 
-    peripheral_service = PeripheralService()
+    network_service = NetworkService()
+    network_config = ConfigParser()
+    network_config.read(config_path)
+    network_service.load_config(network_config)
+    peripheral_service = PeripheralService(network_service)
     peripheral_service.load_config(config_path)
     peripheral_service.start()
 
@@ -30,8 +40,10 @@ def create_app():
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
     )
     peripherals_controller.peripheral_service = peripheral_service
+    network_controller.network_service = network_service
 
     webserver.add_controller(kestro_controller.api)
+    webserver.add_controller(network_controller.api)
     webserver.add_controller(peripherals_controller.api)
 
     return webserver.app

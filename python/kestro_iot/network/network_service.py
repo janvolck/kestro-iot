@@ -17,15 +17,15 @@ from configparser import ConfigParser
 NetworkManagerAddressData = List[Dict[str, Tuple[str, Any]]]
 
 
-class Network:
+class NetworkService:
 
     def __init__(self):
         self.__log = logging.getLogger(__name__)
-        self.__log.debug("Network instance created")
+        self.__log.debug("NetworkService instance created")
 
         self._dbus = sdbus.sd_bus_open_system()
         self._address = None
-        self._addresses = dict()
+        self._addresses: List[Dict[str, Any]] = []
         self._ifaces: dict[str, str] = {}
         self._iface_names: dict[str, str] = {}
 
@@ -33,7 +33,7 @@ class Network:
         if self._dbus:
             self._dbus.close()
 
-        self.__log.debug("Network instance destroyed")
+        self.__log.debug("NetworkService instance destroyed")
 
     def load_config(self, config: ConfigParser):
         if config.has_option("network", "interfaces"):
@@ -63,10 +63,13 @@ class Network:
         if isinstance(value, bytes):
             return value.decode("utf-8", errors="replace")
         if isinstance(value, (list, tuple)):
-            return [Network._plain_value(item) for item in value]
+            return [NetworkService._plain_value(item) for item in value]
         if isinstance(value, dict):
-            return {key: Network._plain_value(item) for key, item in value.items()}
+            return {key: NetworkService._plain_value(item) for key, item in value.items()}
         return value
+
+    def addresses(self) -> List[Dict[str, Any]]:
+        return self._addresses
 
     @staticmethod
     def _variant(signature: str, value: Any) -> Tuple[str, Any]:

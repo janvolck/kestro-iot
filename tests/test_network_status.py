@@ -3,10 +3,10 @@ from unittest.mock import patch
 
 from flask import Flask
 
-from kestro_iot.webapp.controllers import peripherals_controller
+from kestro_iot.webapp.controllers import network_controller
 
 
-class StubNetwork:
+class StubNetworkService:
     async def connections(self):
         return [
             {
@@ -22,23 +22,23 @@ class StubNetwork:
         ]
 
 
-class StubPeripheralService:
-    def network(self):
-        return StubNetwork()
-
-
 class NetworkStatusRouteTests(unittest.TestCase):
     def test_public_status_lists_saved_profiles_without_editable_settings(self) -> None:
         app = Flask(__name__)
-        app.register_blueprint(peripherals_controller.api)
+        app.register_blueprint(network_controller.api)
         with patch.object(
-            peripherals_controller,
-            "peripheral_service",
-            StubPeripheralService(),
+            network_controller,
+            "network_service",
+            StubNetworkService(),
         ):
-            response = app.test_client().get("/api/kestro/peripherals/network/status")
+            client = app.test_client()
+            response = client.get("/api/kestro/network/status")
+            protected_response = client.get("/api/kestro/network")
+            old_path_response = client.get("/api/kestro/peripherals/network/status")
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(protected_response.status_code, 401)
+        self.assertEqual(old_path_response.status_code, 404)
         self.assertEqual(
             response.get_json(),
             [
