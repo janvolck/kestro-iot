@@ -58,6 +58,27 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
+  it('places the show/hide logs action in the account menu', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.componentInstance.networkAdminAuthorized = true;
+    fixture.componentInstance.showUserMenu = true;
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const toggle = compiled.querySelector<HTMLButtonElement>('.user-menu .logs-toggle');
+    expect(toggle?.textContent).toContain('Show logs');
+    expect(compiled.querySelector('.topbar-actions > .logs-toggle')).toBeNull();
+
+    toggle?.click();
+    const logsRequest = httpMock.expectOne('/api/kestro/peripherals/logs');
+    logsRequest.flush({ logs: [] });
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('.user-menu .logs-toggle')?.textContent).toContain('Hide logs');
+    expect(compiled.querySelector('#application-logs')).not.toBeNull();
+    fixture.destroy();
+  });
+
   it('shows application health, configured devices, and live readings', fakeAsync(() => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();

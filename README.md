@@ -15,9 +15,10 @@ Alternatively, run `./14_update_target.sh` on the target from the repository
 mounted at `$HOME/host`. This builds the Angular frontend, installs the updated
 Python package, reapplies the target system setup, and restarts the service.
 The target-side build requires Node.js/npm and the Angular dependencies in
-`angular/node_modules`. Missing Angular dependencies are restored from the
-lockfile automatically; if Node.js/npm are unavailable, run the SSH form from
-the development host instead.
+`angular/node_modules`. Dependencies are restored from the lockfile when they
+are missing or for a different CPU architecture; the native build binary is
+staged outside the repository to support no-exec mounts. If Node.js/npm are
+unavailable, run the SSH form from the development host instead.
 
 ## Network connection administration
 

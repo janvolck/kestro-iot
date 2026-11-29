@@ -8,12 +8,6 @@
       <a class="logs-raw-link" *ngIf="networkAdminAuthorized"
          href="/api/kestro/peripherals/logs/raw"
          target="_blank" rel="noopener">Application Logs</a>
-      <button class="logs-toggle" *ngIf="networkAdminAuthorized" type="button"
-              (click)="toggleLogs()"
-              [attr.aria-expanded]="showLogs"
-              aria-controls="application-logs">
-        {{ showLogs ? 'Hide logs' : 'Show logs' }}
-      </button>
       <div class="topbar-status" [class.online]="applicationState === 'online'" [class.offline]="applicationState === 'offline'" role="status" aria-live="polite">
         <span class="status-dot"></span>
         {{ applicationState === 'online' ? 'Application online' : applicationState === 'offline' ? 'Application offline' : 'Checking status' }}
@@ -30,6 +24,12 @@
         </button>
         <div class="user-menu" *ngIf="networkAdminAuthorized && showUserMenu"
              role="menu" aria-label="Account options">
+          <button class="logs-toggle" type="button" role="menuitem"
+                  (click)="toggleLogs()"
+                  [attr.aria-expanded]="showLogs"
+                  aria-controls="application-logs">
+            {{ showLogs ? 'Hide logs' : 'Show logs' }}
+          </button>
           <button type="button" role="menuitem" (click)="restartApplication()"
                   [disabled]="applicationRestarting">
             {{ applicationRestarting ? 'Restarting…' : 'Restart application' }}

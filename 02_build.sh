@@ -13,9 +13,16 @@ if ! command -v npm >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ ! -f "$angular_dir/node_modules/@angular/cli/bin/ng.js" ]]; then
-  echo "Angular dependencies are missing; restoring them with npm ci."
-  npm --prefix "$angular_dir" ci
+case "$(node -p '`${process.platform}:${process.arch}`')" in
+  linux:x64) esbuild_package="esbuild-linux-64" ;;
+  linux:arm64) esbuild_package="esbuild-linux-arm64" ;;
+  *) esbuild_package="" ;;
+esac
+
+if [[ ! -f "$angular_dir/node_modules/@angular/cli/bin/ng.js" ]] ||
+    [[ -n "$esbuild_package" && ! -f "$angular_dir/node_modules/$esbuild_package/bin/esbuild" ]]; then
+  echo "Angular dependencies are missing or for another platform; restoring them with npm ci."
+  npm --prefix "$angular_dir" ci --include=optional --ignore-scripts
 fi
 
 for asset in kestro-logo-light-theme.svg kestro-logo-dark-theme.svg \
@@ -26,6 +33,19 @@ for asset in kestro-logo-light-theme.svg kestro-logo-dark-theme.svg \
   fi
   cp -- "$logo_dir/$asset" "$angular_logo_dir/$asset"
 done
+
+build_temp_dir=$(mktemp -d)
+trap 'rm -rf -- "$build_temp_dir"' EXIT
+if [[ -n "$esbuild_package" ]]; then
+  esbuild_binary="$angular_dir/node_modules/$esbuild_package/bin/esbuild"
+  if [[ ! -f "$esbuild_binary" ]]; then
+    echo "The platform-specific Angular build binary is missing: $esbuild_binary" >&2
+    exit 1
+  fi
+  cp -- "$esbuild_binary" "$build_temp_dir/esbuild"
+  chmod +x "$build_temp_dir/esbuild"
+  export ESBUILD_BINARY_PATH="$build_temp_dir/esbuild"
+fi
 
 # The repo may be mounted noexec, so invoke Angular's CLI through Node directly.
 node "$angular_dir/node_modules/@angular/cli/bin/ng.js" build
