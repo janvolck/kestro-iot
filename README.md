@@ -34,3 +34,18 @@ minutes.
 
 The login sends the system password to the service. It is not encrypted over
 HTTP, so use a trusted network or place the service behind HTTPS or a VPN.
+
+## Peripheral configuration
+
+After signing in, use the Peripheral configuration section to add, edit, enable,
+or remove GPIO, sensor, and display devices. The form supports board GPIO and
+MCP23017 channels, DHT22 / HC-SR04 / INA260 sensors, and SSD1306 / HD44780
+displays. Changes are saved to the active INI file without rewriting unrelated
+sections or comments. They take effect only after choosing Restart application
+from the account menu.
+
+On the target, `11_setup_target.sh` creates `/etc/kestro` for the service user
+and grants that user write access to an existing `/etc/kestro/kestro.ini`. If
+the file does not exist, the configuration UI can create it. Peripheral
+configuration routes are available only in the authenticated system-user
+session.

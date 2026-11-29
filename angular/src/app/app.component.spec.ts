@@ -2,6 +2,7 @@ import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { AppComponent } from './app.component';
+import { ConfigurationPanelComponent } from './configuration-panel.component';
 
 describe('AppComponent', () => {
   let httpMock: HttpTestingController;
@@ -9,7 +10,7 @@ describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FormsModule, HttpClientTestingModule],
-      declarations: [AppComponent],
+      declarations: [AppComponent, ConfigurationPanelComponent],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
@@ -126,6 +127,7 @@ describe('AppComponent', () => {
     expect(compiled.textContent).toContain('Ethernet');
     expect(compiled.textContent).toContain('Available');
     expect(compiled.querySelector('.network-editor')).toBeNull();
+    expect(compiled.querySelector('app-configuration-panel')).toBeNull();
     expect(compiled.querySelector('[role="dialog"]')).toBeNull();
 
     compiled.querySelector<HTMLButtonElement>('.account-button')?.click();

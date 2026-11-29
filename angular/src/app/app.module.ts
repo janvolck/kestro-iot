@@ -4,10 +4,12 @@ import { HttpClientModule } from '@angular/common/http';
 import { BrowserModule } from '@angular/platform-browser';
 
 import { AppComponent } from './app.component';
+import { ConfigurationPanelComponent } from './configuration-panel.component';
 
 @NgModule({
   declarations: [
-    AppComponent
+    AppComponent,
+    ConfigurationPanelComponent
   ],
   imports: [
     BrowserModule,

@@ -1,0 +1,290 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+
+type ConfigurationCategoryId = 'gpio' | 'sensors' | 'displays';
+type SettingControl = 'text' | 'number' | 'select';
+
+interface GpioPinConfiguration {
+  pin: string;
+  id: string;
+  settings: Record<string, string>;
+}
+
+interface PeripheralDeviceConfiguration {
+  id: string;
+  type: string;
+  enabled: boolean;
+  settings: Record<string, string | number>;
+  pins?: GpioPinConfiguration[];
+}
+
+interface ConfigurationCategory {
+  id: ConfigurationCategoryId;
+  label: string;
+  devices: PeripheralDeviceConfiguration[];
+}
+
+interface SettingField {
+  name: string;
+  label: string;
+  control?: SettingControl;
+  options?: { value: string; label: string }[];
+}
+
+@Component({
+  selector: 'app-configuration-panel',
+  templateUrl: './configuration-panel.component.html'
+})
+export class ConfigurationPanelComponent implements OnInit {
+  @Output() readonly sessionExpired = new EventEmitter<void>();
+
+  loading = true;
+  saving = false;
+  message = '';
+  messageIsError = false;
+
+  readonly deviceTypes: Record<ConfigurationCategoryId, { value: string; label: string }[]> = {
+    gpio: [
+      { value: 'board', label: 'Board GPIO' },
+      { value: 'mcp23017', label: 'MCP23017 expander' }
+    ],
+    sensors: [
+      { value: 'dht22', label: 'DHT22 temperature / humidity' },
+      { value: 'hc-sr04', label: 'HC-SR04 distance' },
+      { value: 'ina260', label: 'INA260 power' }
+    ],
+    displays: [
+      { value: 'ssd1306', label: 'SSD1306 OLED' },
+      { value: 'hd44780', label: 'HD44780 LCD' }
+    ]
+  };
+
+  categories: ConfigurationCategory[] = [
+    { id: 'gpio', label: 'GPIO', devices: [] },
+    { id: 'sensors', label: 'Sensors', devices: [] },
+    { id: 'displays', label: 'Displays', devices: [] }
+  ];
+
+  constructor(private readonly http: HttpClient) {}
+
+  ngOnInit(): void {
+    this.http.get<Record<ConfigurationCategoryId, PeripheralDeviceConfiguration[]>>(
+      '/api/kestro/configuration/peripherals'
+    ).subscribe({
+      next: (configuration) => {
+        this.categories = this.categories.map((category) => ({
+          ...category,
+          devices: configuration[category.id] ?? []
+        }));
+        this.loading = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.loading = false;
+        this.messageIsError = true;
+        this.message = 'Could not load peripheral configuration.';
+        if (error.status === 401) {
+          this.sessionExpired.emit();
+        }
+      }
+    });
+  }
+
+  addDevice(category: ConfigurationCategory): void {
+    const type = this.deviceTypes[category.id][0].value;
+    const id = this.nextDeviceId(category);
+    category.devices.push({
+      id,
+      type,
+      enabled: true,
+      settings: this.defaultSettings(category.id, type),
+      ...(category.id === 'gpio' ? { pins: [] } : {})
+    });
+    this.message = '';
+  }
+
+  removeDevice(category: ConfigurationCategory, index: number): void {
+    category.devices.splice(index, 1);
+    this.message = '';
+  }
+
+  changeDeviceType(
+    category: ConfigurationCategory,
+    device: PeripheralDeviceConfiguration,
+    type: string
+  ): void {
+    device.type = type;
+    device.settings = this.defaultSettings(category.id, type);
+    if (category.id === 'gpio') {
+      device.pins = [];
+    }
+    this.message = '';
+  }
+
+  fieldsFor(category: ConfigurationCategory, device: PeripheralDeviceConfiguration): SettingField[] {
+    if (category.id === 'gpio') {
+      return device.type === 'mcp23017'
+        ? [{ name: 'address', label: 'I²C address (for example 0x20)' }]
+        : [];
+    }
+    if (category.id === 'sensors') {
+      if (device.type === 'dht22') {
+        return [{ name: 'pin', label: 'Board pin (for example D7)' }];
+      }
+      if (device.type === 'hc-sr04') {
+        return [
+          { name: 'trigger_pin', label: 'Trigger pin' },
+          { name: 'echo_pin', label: 'Echo pin' }
+        ];
+      }
+      return [{ name: 'address', label: 'I²C address (decimal, for example 64)' }];
+    }
+    if (device.type === 'hd44780') {
+      return [
+        ...['rs', 'enable', 'db0', 'db1', 'db2', 'db3', 'db4', 'db5', 'db6', 'db7']
+          .map((name) => ({ name, label: `${name.toUpperCase()} board pin` })),
+        { name: 'cols', label: 'Columns', control: 'number' },
+        { name: 'rows', label: 'Rows', control: 'number' },
+        { name: 'text_format', label: 'Display text format' }
+      ];
+    }
+
+    const fields: SettingField[] = [
+      {
+        name: 'connection',
+        label: 'Connection',
+        control: 'select',
+        options: [
+          { value: 'i2c', label: 'I²C' },
+          { value: 'spi', label: 'SPI' }
+        ]
+      },
+      { name: 'address', label: 'I²C address', control: 'text' },
+      { name: 'width', label: 'Width', control: 'number' },
+      { name: 'height', label: 'Height', control: 'number' },
+      { name: 'brightness', label: 'Brightness (0–1)', control: 'number' }
+    ];
+    if (device.settings['connection'] === 'spi') {
+      fields.push(
+        { name: 'pin_cs', label: 'Chip select pin' },
+        { name: 'pin_dc', label: 'Data / command pin' },
+        { name: 'pin_reset', label: 'Reset pin' }
+      );
+    }
+    fields.push({ name: 'text_format', label: 'Display text format' });
+    return fields;
+  }
+
+  addGpioPin(device: PeripheralDeviceConfiguration): void {
+    device.pins ??= [];
+    const candidates = device.type === 'mcp23017'
+      ? [
+          ...Array.from({ length: 8 }, (_, index) => `gpa${index}`),
+          ...Array.from({ length: 8 }, (_, index) => `gpb${index}`)
+        ]
+      : Array.from({ length: 128 }, (_, index) => `d${index + 1}`);
+    const usedPins = new Set(device.pins.map((pin) => pin.pin.toLowerCase()));
+    const hardwarePin = candidates.find((candidate) => !usedPins.has(candidate)) ?? '';
+    device.pins.push({
+      pin: hardwarePin,
+      id: '',
+      settings: { mode: 'output', state: '', value: 'false', invert_value: 'false' }
+    });
+    this.message = '';
+  }
+
+  removeGpioPin(device: PeripheralDeviceConfiguration, index: number): void {
+    device.pins?.splice(index, 1);
+    this.message = '';
+  }
+
+  setPinBoolean(pin: GpioPinConfiguration, setting: 'value' | 'invert_value', event: Event): void {
+    const input = event.target as HTMLInputElement;
+    pin.settings[setting] = input.checked ? 'true' : 'false';
+    this.message = '';
+  }
+
+  save(): void {
+    if (this.loading || this.saving) {
+      return;
+    }
+
+    this.saving = true;
+    this.message = '';
+    this.messageIsError = false;
+    const configuration = Object.fromEntries(
+      this.categories.map((category) => [
+        category.id,
+        category.devices.map((device) => ({
+          ...device,
+          settings: this.toStringSettings(device.settings),
+          pins: device.pins?.map((pin) => ({
+            ...pin,
+            settings: this.toStringSettings(pin.settings)
+          }))
+        }))
+      ])
+    );
+    this.http.put<{ status: string; restart_required: boolean }>(
+      '/api/kestro/configuration/peripherals',
+      configuration
+    ).subscribe({
+      next: (response) => {
+        this.message = response.restart_required
+          ? 'Configuration saved. Restart Kestro from the account menu to apply changes.'
+          : 'Configuration saved.';
+        this.saving = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.saving = false;
+        this.messageIsError = true;
+        this.message = error.status === 400
+          ? (error.error?.description ?? 'The configuration contains invalid values.')
+          : 'Could not save peripheral configuration.';
+        if (error.status === 401) {
+          this.sessionExpired.emit();
+        }
+      }
+    });
+  }
+
+  private nextDeviceId(category: ConfigurationCategory): string {
+    let number = category.devices.length + 1;
+    let id = `new.${category.id}.${number}`;
+    while (category.devices.some((device) => device.id === id)) {
+      number += 1;
+      id = `new.${category.id}.${number}`;
+    }
+    return id;
+  }
+
+  private defaultSettings(category: ConfigurationCategoryId, type: string): Record<string, string> {
+    if (category === 'gpio' && type === 'mcp23017') {
+      return { address: '0x20' };
+    }
+    if (category === 'sensors' && type === 'ina260') {
+      return { address: '64' };
+    }
+    if (category === 'displays' && type === 'ssd1306') {
+      return {
+        connection: 'i2c',
+        address: '0x3C',
+        width: '128',
+        height: '64',
+        brightness: '1.0',
+        text_format: ''
+      };
+    }
+    if (category === 'displays' && type === 'hd44780') {
+      return { cols: '16', rows: '2', text_format: '' };
+    }
+    return {};
+  }
+
+  private toStringSettings(settings: Record<string, string | number>): Record<string, string> {
+    return Object.fromEntries(
+      Object.entries(settings)
+        .filter(([, value]) => value !== undefined && value !== null)
+        .map(([name, value]) => [name, String(value)])
+    );
+  }
+}

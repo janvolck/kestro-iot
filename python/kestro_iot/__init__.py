@@ -6,11 +6,13 @@ from datetime import timedelta
 from .log_buffer import configure_application_logging
 from .webapp.webserver import WebServer
 from .webapp.controllers import (
+    configuration_controller,
     kestro_controller,
     network_controller,
     peripherals_controller,
 )
 from .network import NetworkService
+from .configuration.configuration_service import ConfigurationService
 from .peripherals.peripheral_service import PeripheralService
 from .mqtt.mqtt_service import MqttService
 
@@ -41,9 +43,11 @@ def create_app():
     )
     peripherals_controller.peripheral_service = peripheral_service
     network_controller.network_service = network_service
+    configuration_controller.configuration_service = ConfigurationService(config_path)
 
     webserver.add_controller(kestro_controller.api)
     webserver.add_controller(network_controller.api)
+    webserver.add_controller(configuration_controller.api)
     webserver.add_controller(peripherals_controller.api)
 
     return webserver.app

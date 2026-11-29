@@ -153,6 +153,10 @@
       </div>
     </section>
 
+    <app-configuration-panel *ngIf="networkAdminAuthorized"
+                             (sessionExpired)="onConfigurationSessionExpired()">
+    </app-configuration-panel>
+
     <section class="detail-grid" aria-label="Peripheral readings and GPIO status">
       <article class="detail-card">
         <div class="section-heading compact">

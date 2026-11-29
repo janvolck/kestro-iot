@@ -1,0 +1,59 @@
+import { FormsModule } from '@angular/forms';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ConfigurationPanelComponent } from './configuration-panel.component';
+
+describe('ConfigurationPanelComponent', () => {
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [FormsModule, HttpClientTestingModule],
+      declarations: [ConfigurationPanelComponent]
+    }).compileComponents();
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('loads structured peripheral settings and saves them for an explicit restart', () => {
+    const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    fixture.detectChanges();
+
+    httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
+      gpio: [{
+        id: 'board.io',
+        type: 'board',
+        enabled: true,
+        settings: {},
+        pins: [{
+          pin: 'd5',
+          id: 'room.light',
+          settings: { mode: 'output', value: 'false' }
+        }]
+      }],
+      sensors: [],
+      displays: []
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('room.light');
+    expect(fixture.nativeElement.textContent).toContain('Changes require an application restart');
+
+    fixture.componentInstance.categories[2].devices.push({
+      id: 'oled',
+      type: 'ssd1306',
+      enabled: false,
+      settings: { width: 128 }
+    });
+    fixture.componentInstance.save();
+    const saveRequest = httpMock.expectOne('/api/kestro/configuration/peripherals');
+    expect(saveRequest.request.method).toBe('PUT');
+    expect(saveRequest.request.body.gpio[0].pins[0].id).toBe('room.light');
+    expect(saveRequest.request.body.displays[0].settings.width).toBe('128');
+    saveRequest.flush({ status: 'saved', restart_required: true });
+
+    expect(fixture.componentInstance.message).toContain('Restart Kestro');
+    fixture.destroy();
+  });
+});

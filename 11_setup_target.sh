@@ -89,4 +89,10 @@ for group in gpio i2c kestro; do
   ensure_user_group "$group" || exit 1
 done
 
+sudo install -d -o "$target_user" -g "$(id -gn "$target_user")" -m 0750 /etc/kestro
+if [[ -f /etc/kestro/kestro.ini ]]; then
+  sudo chown "$target_user:$(id -gn "$target_user")" /etc/kestro/kestro.ini
+  sudo chmod u+rw /etc/kestro/kestro.ini
+fi
+
 "$script_dir/12_install_systemd_unit.sh"

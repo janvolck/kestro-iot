@@ -1,0 +1,135 @@
+<section class="section configuration-section" aria-labelledby="configuration-title">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">ADMINISTRATION</p>
+      <h2 id="configuration-title">Peripheral configuration</h2>
+    </div>
+    <span class="updated">Changes require an application restart</span>
+  </div>
+
+  <p class="configuration-intro">
+    Configure GPIO, sensor, and display devices. Save writes the configuration file; use
+    Restart application in the account menu to apply changes.
+  </p>
+  <p class="configuration-message" [class.error]="messageIsError" *ngIf="message" role="status">
+    {{ message }}
+  </p>
+  <p class="empty-state" *ngIf="loading">Loading peripheral configuration…</p>
+
+  <div class="configuration-categories" *ngIf="!loading">
+    <article class="configuration-category" *ngFor="let category of categories">
+      <div class="configuration-category-heading">
+        <h3>{{ category.label }}</h3>
+        <button type="button" class="secondary-button" (click)="addDevice(category)">
+          Add {{ category.label | lowercase }} device
+        </button>
+      </div>
+
+      <p class="empty-state" *ngIf="category.devices.length === 0">
+        No {{ category.label | lowercase }} devices configured.
+      </p>
+
+      <article class="configuration-device" *ngFor="let device of category.devices; let deviceIndex = index">
+        <div class="configuration-device-heading">
+          <label>
+            Device identifier
+            <input type="text" [(ngModel)]="device.id" [ngModelOptions]="{standalone: true}"
+                   (ngModelChange)="message = ''">
+          </label>
+          <label>
+            Device type
+            <select [ngModel]="device.type" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="changeDeviceType(category, device, $event)">
+              <option *ngFor="let type of deviceTypes[category.id]" [value]="type.value">
+                {{ type.label }}
+              </option>
+            </select>
+          </label>
+          <label class="configuration-enabled">
+            <input type="checkbox" [(ngModel)]="device.enabled" [ngModelOptions]="{standalone: true}"
+                   (ngModelChange)="message = ''">
+            Enabled
+          </label>
+          <button type="button" class="remove-button"
+                  (click)="removeDevice(category, deviceIndex)">Remove</button>
+        </div>
+
+        <div class="configuration-fields">
+          <label *ngFor="let field of fieldsFor(category, device)">
+            {{ field.label }}
+            <select *ngIf="field.control === 'select'"
+                    [(ngModel)]="device.settings[field.name]" [ngModelOptions]="{standalone: true}"
+                    (ngModelChange)="message = ''">
+              <option *ngFor="let option of field.options" [value]="option.value">
+                {{ option.label }}
+              </option>
+            </select>
+            <input *ngIf="field.control !== 'select'" [type]="field.control || 'text'"
+                   [(ngModel)]="device.settings[field.name]" [ngModelOptions]="{standalone: true}"
+                   (ngModelChange)="message = ''">
+          </label>
+        </div>
+
+        <div class="gpio-channels" *ngIf="category.id === 'gpio'">
+          <div class="gpio-channel-heading">
+            <h4>Channels</h4>
+            <button type="button" class="secondary-button" (click)="addGpioPin(device)">
+              Add channel
+            </button>
+          </div>
+          <p class="empty-state" *ngIf="!device.pins?.length">No channels configured.</p>
+          <div class="gpio-channel" *ngFor="let pin of device.pins; let pinIndex = index">
+            <label>
+              Hardware pin
+              <input type="text" [(ngModel)]="pin.pin" [ngModelOptions]="{standalone: true}"
+                     [placeholder]="device.type === 'mcp23017' ? 'GPA0' : 'D5'"
+                     (ngModelChange)="message = ''">
+            </label>
+            <label>
+              Signal identifier
+              <input type="text" [(ngModel)]="pin.id" [ngModelOptions]="{standalone: true}"
+                     placeholder="room.light" (ngModelChange)="message = ''">
+            </label>
+            <label>
+              Mode
+              <select [(ngModel)]="pin.settings['mode']" [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="message = ''">
+                <option value="">Not configured</option>
+                <option value="input">Input</option>
+                <option value="output">Output</option>
+                <option value="pulses">Pulses</option>
+              </select>
+            </label>
+            <label>
+              Input pull
+              <select [(ngModel)]="pin.settings['state']" [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="message = ''">
+                <option value="">None</option>
+                <option value="UP">Up</option>
+                <option value="DOWN">Down</option>
+              </select>
+            </label>
+            <label class="configuration-enabled">
+              <input type="checkbox" [checked]="pin.settings['value'] === 'true'"
+                     (change)="setPinBoolean(pin, 'value', $event)">
+              Initial value
+            </label>
+            <label class="configuration-enabled">
+              <input type="checkbox" [checked]="pin.settings['invert_value'] === 'true'"
+                     (change)="setPinBoolean(pin, 'invert_value', $event)">
+              Invert value
+            </label>
+            <button type="button" class="remove-button"
+                    (click)="removeGpioPin(device, pinIndex)">Remove channel</button>
+          </div>
+        </div>
+      </article>
+    </article>
+  </div>
+
+  <div class="configuration-actions" *ngIf="!loading">
+    <button type="button" (click)="save()" [disabled]="saving">
+      {{ saving ? 'Saving…' : 'Save configuration' }}
+    </button>
+  </div>
+</section>

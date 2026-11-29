@@ -36,6 +36,7 @@ dependencies = [
     "adafruit-circuitpython-mcp230xx",
     "chevron",
     "colorama",
+    "configupdater>=3.2",
     "flask",
     "flask-cors",
     "flask-jsonpify",

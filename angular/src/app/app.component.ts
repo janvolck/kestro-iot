@@ -553,6 +553,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.showLoginDialog = true;
   }
 
+  onConfigurationSessionExpired(): void {
+    this.expireNetworkAdminSession();
+  }
+
   private clearNetworkAdminState(error: string): void {
     this.networkAdminAuthorized = false;
     this.showLoginDialog = false;

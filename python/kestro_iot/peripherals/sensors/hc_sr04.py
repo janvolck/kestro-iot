@@ -10,22 +10,10 @@ class HcSr04(BaseDistanceSensor):
         super().__init__(id, configuration)
 
         self._hcsr04 = None
-        trigger_pin = None
-        echo_pin = None
-
-        if (
-            "trigger_pin" in configuration
-            and configuration["trigger_pin"] is str
-            and hasattr(board, str(configuration["trigger_pin"]))
-        ):
-            trigger_pin = getattr(board, str(configuration["trigger_pin"]))
-
-        if (
-            "echo_pin" in configuration
-            and configuration["echo_pin"] is str
-            and hasattr(board, str(configuration["echo_pin"]))
-        ):
-            echo_pin = getattr(board, str(configuration["echo_pin"]))
+        trigger_pin_name = self._configuration.get("trigger_pin")
+        echo_pin_name = self._configuration.get("echo_pin")
+        trigger_pin = getattr(board, trigger_pin_name, None) if trigger_pin_name else None
+        echo_pin = getattr(board, echo_pin_name, None) if echo_pin_name else None
 
         if trigger_pin and echo_pin:
             self._hcsr04 = adafruit_hcsr04.HCSR04(
