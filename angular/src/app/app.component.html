@@ -239,23 +239,46 @@
       <p class="error-message" *ngIf="peripheralError" role="alert">
         Could not load configured peripherals. Check the application API and try again.
       </p>
+      <p class="error-message" *ngIf="peripheralDetailsError && !peripheralError" role="alert">
+        Device details are unavailable; showing device names only.
+      </p>
 
       <div class="module-grid">
         <article class="module-card" *ngFor="let module of peripheralModules">
           <div class="module-heading">
             <span class="module-symbol" aria-hidden="true">{{ module.id === 'gpio' ? '↗' : module.id === 'sensors' ? '◉' : '▤' }}</span>
-            <span class="module-count" *ngIf="!peripheralError" [class.configured]="module.devices.length > 0">
-              {{ module.devices.length }} {{ module.devices.length === 1 ? 'device' : 'devices' }}
+            <span class="module-count" *ngIf="!peripheralError" [class.configured]="moduleDeviceCount(module) > 0">
+              {{ moduleDeviceCount(module) }} {{ moduleDeviceCount(module) === 1 ? 'device' : 'devices' }}
             </span>
             <span class="module-count" *ngIf="peripheralError">Unavailable</span>
           </div>
           <h3>{{ module.name }}</h3>
           <p class="module-description">{{ module.description }}</p>
           <p class="module-error" *ngIf="peripheralError">Configuration unavailable</p>
-          <ul class="device-list" *ngIf="!peripheralError && module.devices.length > 0">
-            <li *ngFor="let device of module.devices">{{ device }}</li>
+          <ul class="device-list" *ngIf="!peripheralError && moduleDeviceCount(module) > 0">
+            <ng-container *ngIf="!peripheralDetailsError && module.deviceDetails.length > 0; else basicDeviceList">
+              <li *ngFor="let device of module.deviceDetails">
+                <div class="device-summary-heading">
+                  <strong>{{ device.id }}</strong>
+                  <span class="device-driver">{{ device.type }}</span>
+                </div>
+                <div class="device-summary-details" *ngIf="formattedDeviceDetails(device).length">
+                  <span *ngFor="let detail of formattedDeviceDetails(device)">
+                    {{ detail.label }}: {{ detail.value }}
+                  </span>
+                </div>
+                <div class="device-summary-details" *ngIf="device.pins?.length">
+                  <span *ngFor="let pin of device.pins">
+                    {{ pin.pin }} → {{ pin.id }}<ng-container *ngIf="pin.settings['mode']"> · {{ pin.settings['mode'] }}</ng-container>
+                  </span>
+                </div>
+              </li>
+            </ng-container>
+            <ng-template #basicDeviceList>
+              <li *ngFor="let device of module.devices">{{ device }}</li>
+            </ng-template>
           </ul>
-          <p class="empty-state" *ngIf="!peripheralError && module.devices.length === 0">
+          <p class="empty-state" *ngIf="!peripheralError && moduleDeviceCount(module) === 0">
             {{ lastChecked ? 'No configured devices reported.' : 'Loading configuration…' }}
           </p>
         </article>

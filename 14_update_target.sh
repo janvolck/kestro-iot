@@ -109,12 +109,14 @@ else
     exit 1
   fi
 
+  ssh -- "$target" "mkdir -- '$remote_dir/udev'"
   scp -- "${wheels[0]}" "$target:$remote_dir/$wheel_name"
   scp -- "$script_dir/11_setup_target.sh" "$script_dir/12_install_systemd_unit.sh" \
     "$target:$remote_dir/"
+  scp -- "$script_dir/udev/kestro.rules" "$target:$remote_dir/udev/"
   ssh -tt -- "$target" "set -eu
 remote_dir='$remote_dir'
-trap 'rm -f -- \"\$remote_dir/$wheel_name\" \"\$remote_dir/11_setup_target.sh\" \"\$remote_dir/12_install_systemd_unit.sh\"; rmdir -- \"\$remote_dir\"' EXIT
+trap 'rm -f -- \"\$remote_dir/$wheel_name\" \"\$remote_dir/11_setup_target.sh\" \"\$remote_dir/12_install_systemd_unit.sh\" \"\$remote_dir/udev/kestro.rules\"; rmdir -- \"\$remote_dir/udev\"; rmdir -- \"\$remote_dir\"' EXIT
 bash \"\$remote_dir/11_setup_target.sh\" \"\$remote_dir/$wheel_name\"
 "
 fi

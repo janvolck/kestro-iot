@@ -40,6 +40,24 @@ describe('ConfigurationPanelComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('room.light');
     expect(fixture.nativeElement.textContent).toContain('Changes require an application restart');
 
+    const gpioToggle = fixture.nativeElement.querySelector(
+      '.configuration-category-toggle[aria-controls="configuration-category-gpio"]'
+    ) as HTMLButtonElement;
+    const gpioContent = fixture.nativeElement.querySelector(
+      '#configuration-category-gpio'
+    ) as HTMLDivElement;
+    const sensorsContent = fixture.nativeElement.querySelector(
+      '#configuration-category-sensors'
+    ) as HTMLDivElement;
+    expect(gpioToggle.getAttribute('aria-expanded')).toBe('true');
+    gpioToggle.click();
+    fixture.detectChanges();
+    expect(gpioToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(gpioContent.hidden).toBeTrue();
+    expect(sensorsContent.hidden).toBeFalse();
+    gpioToggle.click();
+    fixture.detectChanges();
+
     fixture.componentInstance.categories[2].devices.push({
       id: 'oled',
       type: 'ssd1306',

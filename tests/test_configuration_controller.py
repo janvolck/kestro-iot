@@ -27,6 +27,53 @@ class PeripheralConfigurationControllerTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 401)
 
+    def test_guest_can_read_enabled_device_details_without_unrelated_settings(self) -> None:
+        self.service.save_configuration({
+            "gpio": [{
+                "id": "board.io",
+                "type": "board",
+                "enabled": True,
+                "settings": {},
+                "pins": [{
+                    "pin": "d5",
+                    "id": "room.light",
+                    "settings": {"mode": "output", "value": "false"},
+                }],
+            }],
+            "sensors": [],
+            "displays": [{
+                "id": "main.display",
+                "type": "ssd1306",
+                "enabled": True,
+                "settings": {
+                    "connection": "i2c",
+                    "address": "0x3C",
+                    "width": "128",
+                    "height": "64",
+                    "text_format": "{{ local_address }}",
+                },
+            }, {
+                "id": "disabled.display",
+                "type": "ssd1306",
+                "enabled": False,
+                "settings": {},
+            }],
+        })
+
+        with patch.object(configuration_controller, "configuration_service", self.service):
+            response = self.client.get("/api/kestro/configuration/peripherals/summary")
+
+        self.assertEqual(response.status_code, 200)
+        summary = response.get_json()
+        self.assertEqual(summary["gpio"][0]["type"], "board")
+        self.assertEqual(summary["gpio"][0]["pins"][0]["id"], "room.light")
+        self.assertEqual(len(summary["displays"]), 1)
+        self.assertEqual(summary["displays"][0]["type"], "ssd1306")
+        self.assertEqual(summary["displays"][0]["settings"]["address"], "0x3C")
+        self.assertEqual(summary["displays"][0]["settings"]["width"], "128")
+        self.assertEqual(summary["displays"][0]["settings"]["text_format"], "{{ local_address }}")
+        self.assertNotIn("enabled", summary["displays"][0])
+
     def test_authenticated_user_can_read_and_save_configuration(self) -> None:
         with patch.object(configuration_controller, "require_service_user_session", return_value=None), patch.object(
             configuration_controller, "configuration_service", self.service

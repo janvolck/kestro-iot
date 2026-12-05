@@ -33,7 +33,8 @@ interface SettingField {
 
 @Component({
   selector: 'app-configuration-panel',
-  templateUrl: './configuration-panel.component.html'
+  templateUrl: './configuration-panel.component.html',
+  styleUrls: ['./configuration-panel.component.css']
 })
 export class ConfigurationPanelComponent implements OnInit {
   @Output() readonly sessionExpired = new EventEmitter<void>();
@@ -75,6 +76,12 @@ export class ConfigurationPanelComponent implements OnInit {
     { id: 'displays', label: 'Displays', devices: [] }
   ];
 
+  readonly expandedCategories: Record<ConfigurationCategoryId, boolean> = {
+    gpio: true,
+    sensors: true,
+    displays: true
+  };
+
   constructor(private readonly http: HttpClient) {}
 
   ngOnInit(): void {
@@ -110,6 +117,10 @@ export class ConfigurationPanelComponent implements OnInit {
       ...(category.id === 'gpio' ? { pins: [] } : {})
     });
     this.message = '';
+  }
+
+  toggleCategory(categoryId: ConfigurationCategoryId): void {
+    this.expandedCategories[categoryId] = !this.expandedCategories[categoryId];
   }
 
   removeDevice(category: ConfigurationCategory, index: number): void {

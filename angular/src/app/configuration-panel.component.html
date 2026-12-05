@@ -19,12 +19,22 @@
   <div class="configuration-categories" *ngIf="!loading">
     <article class="configuration-category" *ngFor="let category of categories">
       <div class="configuration-category-heading">
-        <h3>{{ category.label }}</h3>
+        <h3>
+          <button type="button" class="configuration-category-toggle"
+                  (click)="toggleCategory(category.id)"
+                  [attr.aria-expanded]="expandedCategories[category.id]"
+                  [attr.aria-controls]="'configuration-category-' + category.id">
+            <span>{{ category.label }}</span>
+            <span class="configuration-category-chevron" aria-hidden="true"></span>
+          </button>
+        </h3>
         <button type="button" class="secondary-button" (click)="addDevice(category)">
           Add {{ category.label | lowercase }} device
         </button>
       </div>
 
+      <div [id]="'configuration-category-' + category.id"
+           [hidden]="!expandedCategories[category.id]">
       <p class="empty-state" *ngIf="category.devices.length === 0">
         No {{ category.label | lowercase }} devices configured.
       </p>
@@ -124,6 +134,7 @@
           </div>
         </div>
       </article>
+      </div>
     </article>
   </div>
 

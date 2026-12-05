@@ -36,6 +36,15 @@ def get_peripheral_configuration() -> Response:
         abort(500, description=str(error))
 
 
+@api.route("/configuration/peripherals/summary", methods=["GET"])
+def get_public_peripheral_summary() -> Response:
+    try:
+        return jsonify(_get_configuration_service().get_public_summary())
+    except ConfigurationFileError as error:
+        logger.error("Could not read peripheral configuration summary: %s", error, exc_info=True)
+        abort(500, description=str(error))
+
+
 @api.route("/configuration/peripherals", methods=["PUT"])
 def save_peripheral_configuration() -> Response:
     auth_error = require_service_user_session()

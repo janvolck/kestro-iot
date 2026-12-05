@@ -213,6 +213,28 @@ interface PeripheralSummary {
   hardware_permission_errors?: string[];
 }
 
+interface PeripheralDeviceSummary {
+  id: string;
+  type: string;
+  settings: Record<string, string>;
+  pins?: {
+    pin: string;
+    id: string;
+    settings: Record<string, string>;
+  }[];
+}
+
+interface PeripheralDetailsSummary {
+  gpio: PeripheralDeviceSummary[];
+  sensors: PeripheralDeviceSummary[];
+  displays: PeripheralDeviceSummary[];
+}
+
+interface PeripheralDeviceDetail {
+  label: string;
+  value: string;
+}
+
 interface GpioPin {
   pin: string;
   value: unknown;
@@ -225,10 +247,11 @@ interface GpioStatus {
 }
 
 interface PeripheralModule {
-  id: keyof PeripheralSummary;
+  id: 'gpio' | 'sensors' | 'displays';
   name: string;
   description: string;
   devices: string[];
+  deviceDetails: PeripheralDeviceSummary[];
 }
 
 interface Reading {
@@ -270,7 +293,8 @@ interface ApplicationLogEntry {
 
 @Component({
   selector: 'app-root',
-  templateUrl: './app.component.html'
+  templateUrl: './app.component.html',
+  styleUrls: ['./app.component.css']
 })
 export class AppComponent implements OnInit, OnDestroy {
   private readonly destroyed = new Subject<void>();
@@ -287,6 +311,7 @@ export class AppComponent implements OnInit, OnDestroy {
   showPinoutDialog = false;
   pinoutProfileId: PinoutProfileId | null = null;
   peripheralError = false;
+  peripheralDetailsError = false;
   hardwarePermissionErrors: string[] = [];
   gpioError = false;
   sensorError = false;
@@ -316,9 +341,9 @@ export class AppComponent implements OnInit, OnDestroy {
   selectedNetworkConnection: NetworkConnection | null = null;
 
   peripheralModules: PeripheralModule[] = [
-    { id: 'gpio', name: 'GPIO', description: 'Digital inputs, outputs, and pulse counters', devices: [] },
-    { id: 'sensors', name: 'Sensors', description: 'Configured sensor devices', devices: [] },
-    { id: 'displays', name: 'Displays', description: 'Configured display devices', devices: [] }
+    { id: 'gpio', name: 'GPIO', description: 'Digital inputs, outputs, and pulse counters', devices: [], deviceDetails: [] },
+    { id: 'sensors', name: 'Sensors', description: 'Configured sensor devices', devices: [], deviceDetails: [] },
+    { id: 'displays', name: 'Displays', description: 'Configured display devices', devices: [], deviceDetails: [] }
   ];
 
   private readonly onSystemThemeChange = (): void => {
@@ -360,6 +385,9 @@ export class AppComponent implements OnInit, OnDestroy {
           switchMap(() => forkJoin({
             application: this.http.get<ApplicationStatus>('/api/kestro/status').pipe(catchError(() => of(null))),
             summary: this.http.get<PeripheralSummary>('/api/kestro/peripherals/summary').pipe(catchError(() => of(null))),
+            details: this.http.get<PeripheralDetailsSummary>(
+              '/api/kestro/configuration/peripherals/summary'
+            ).pipe(catchError(() => of(null))),
             gpio: this.http.get<GpioStatus>('/api/kestro/peripherals/gpios').pipe(catchError(() => of(null))),
             sensors: this.http.get<Record<string, unknown>>('/api/kestro/peripherals/sensors').pipe(catchError(() => of(null))),
             networkStatus: this.http.get<NetworkConnectionStatus[]>(
@@ -378,7 +406,7 @@ export class AppComponent implements OnInit, OnDestroy {
         )),
         takeUntil(this.destroyed)
       )
-      .subscribe(({ application, summary, gpio, sensors, networkStatus, network }) => {
+      .subscribe(({ application, summary, details, gpio, sensors, networkStatus, network }) => {
         this.applicationState = application ? 'online' : 'offline';
         if (application) {
           const reportedDeviceModel = application.device_model ?? null;
@@ -399,15 +427,18 @@ export class AppComponent implements OnInit, OnDestroy {
 
         this.peripheralError = summary === null;
         this.hardwarePermissionErrors = summary?.hardware_permission_errors ?? [];
+        this.peripheralDetailsError = details === null;
         if (summary) {
           this.peripheralModules = this.peripheralModules.map((module) => ({
             ...module,
-            devices: summary[module.id] ?? []
+            devices: summary[module.id] ?? [],
+            deviceDetails: details?.[module.id] ?? []
           }));
         } else {
           this.peripheralModules = this.peripheralModules.map((module) => ({
             ...module,
-            devices: []
+            devices: [],
+            deviceDetails: details?.[module.id] ?? []
           }));
         }
 
@@ -659,6 +690,64 @@ export class AppComponent implements OnInit, OnDestroy {
     }
 
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  }
+
+  moduleDeviceCount(module: PeripheralModule): number {
+    return this.peripheralDetailsError ? module.devices.length : module.deviceDetails.length;
+  }
+
+  formattedDeviceDetails(device: PeripheralDeviceSummary): PeripheralDeviceDetail[] {
+    const settings = device.settings;
+    const details: PeripheralDeviceDetail[] = [];
+    const dimensionKeys = new Set<string>();
+
+    if (settings['width'] && settings['height']) {
+      details.push({
+        label: 'Resolution',
+        value: `${settings['width']} × ${settings['height']} px`
+      });
+      dimensionKeys.add('width');
+      dimensionKeys.add('height');
+    } else if (settings['cols'] && settings['rows']) {
+      details.push({
+        label: 'Size',
+        value: `${settings['cols']} × ${settings['rows']} characters`
+      });
+      dimensionKeys.add('cols');
+      dimensionKeys.add('rows');
+    }
+
+    const labels: Record<string, string> = {
+      connection: 'Connection',
+      brightness: 'Brightness',
+      text_format: 'Text template',
+      pin: 'Pin',
+      trigger_pin: 'Trigger pin',
+      echo_pin: 'Echo pin',
+      pin_cs: 'Chip select pin',
+      pin_dc: 'Data / command pin',
+      pin_reset: 'Reset pin'
+    };
+    for (const [name, value] of Object.entries(settings)) {
+      if (dimensionKeys.has(name) || name === 'text_format') {
+        continue;
+      }
+
+      const label = name === 'address'
+        ? device.type === 'ssd1306' && settings['connection'] === 'spi'
+          ? 'Address'
+          : 'I²C address'
+        : labels[name] ?? `${name.toUpperCase()} pin`;
+      details.push({ label, value });
+    }
+
+    if (device.type === 'ssd1306' || device.type === 'hd44780') {
+      details.push({
+        label: 'Text template',
+        value: settings['text_format'] || 'Not configured'
+      });
+    }
+    return details;
   }
 
   selectNetworkConnection(connection: NetworkConnection): void {

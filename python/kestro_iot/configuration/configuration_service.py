@@ -63,6 +63,21 @@ class ConfigurationService:
             for category in _CATEGORIES
         }
 
+    def get_public_summary(self) -> dict[str, list[dict[str, Any]]]:
+        configuration = self.get_configuration()
+        return {
+            category: [
+                {
+                    key: device[key]
+                    for key in ("id", "type", "settings", "pins")
+                    if key in device
+                }
+                for device in devices
+                if device["enabled"]
+            ]
+            for category, devices in configuration.items()
+        }
+
     def save_configuration(self, payload: Any) -> None:
         try:
             parser = self._read_parser()

@@ -98,7 +98,22 @@ describe('AppComponent', () => {
     httpMock.expectOne('/api/kestro/peripherals/summary').flush({
       gpio: ['board'],
       sensors: ['room'],
-      displays: []
+      displays: ['oled']
+    });
+    httpMock.expectOne('/api/kestro/configuration/peripherals/summary').flush({
+      gpio: [{ id: 'board', type: 'board', settings: {}, pins: [] }],
+      sensors: [{ id: 'room', type: 'ina260', settings: { address: '64' } }],
+      displays: [{
+        id: 'oled',
+        type: 'ssd1306',
+        settings: {
+          connection: 'i2c',
+          address: '0x3C',
+          width: '128',
+          height: '64',
+          text_format: '{{ local_address }}'
+        }
+      }]
     });
     httpMock.expectOne('/api/kestro/peripherals/gpios').flush({
       inputs: [{ pin: 'button', value: true }],
@@ -131,6 +146,10 @@ describe('AppComponent', () => {
     expect(compiled.textContent).toContain('room.temperature');
     expect(compiled.textContent).toContain('21.5');
     expect(compiled.textContent).toContain('button');
+    expect(compiled.textContent).toContain('ssd1306');
+    expect(compiled.textContent).toContain('I²C address: 0x3C');
+    expect(compiled.textContent).toContain('Resolution: 128 × 64 px');
+    expect(compiled.textContent).toContain('Text template: {{ local_address }}');
     expect(compiled.querySelector('.network-section')).not.toBeNull();
     expect(compiled.textContent).toContain('Home WiFi');
     expect(compiled.textContent).toContain('Active');
@@ -162,6 +181,11 @@ describe('AppComponent', () => {
       sensors: [],
       displays: [],
       hardware_permission_errors: ['GPIO', 'Sensors']
+    });
+    httpMock.expectOne('/api/kestro/configuration/peripherals/summary').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
     });
     httpMock.expectOne('/api/kestro/peripherals/gpios').flush({
       inputs: [],
@@ -196,6 +220,11 @@ describe('AppComponent', () => {
       device_model: 'Hardkernel ODROID-C4'
     });
     httpMock.expectOne('/api/kestro/peripherals/summary').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
+    });
+    httpMock.expectOne('/api/kestro/configuration/peripherals/summary').flush({
       gpio: [],
       sensors: [],
       displays: []
@@ -245,6 +274,11 @@ describe('AppComponent', () => {
       sensors: [],
       displays: []
     });
+    httpMock.expectOne('/api/kestro/configuration/peripherals/summary').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
+    });
     httpMock.expectOne('/api/kestro/peripherals/gpios').flush({
       inputs: [],
       outputs: [],
@@ -274,6 +308,11 @@ describe('AppComponent', () => {
       status: 'Running'
     });
     httpMock.expectOne('/api/kestro/peripherals/summary').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
+    });
+    httpMock.expectOne('/api/kestro/configuration/peripherals/summary').flush({
       gpio: [],
       sensors: [],
       displays: []
