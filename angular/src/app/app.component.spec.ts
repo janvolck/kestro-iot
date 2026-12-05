@@ -170,6 +170,11 @@ describe('AppComponent', () => {
     expect(compiled.textContent).toContain('Humidity: 50%');
     expect(compiled.textContent).toContain('Voltage: 5 V');
     expect(compiled.textContent).toContain('Current: 0.2 A');
+    const moduleLiveIndicators = compiled.querySelectorAll('.module-live-indicator');
+    expect(moduleLiveIndicators.length).toBe(3);
+    moduleLiveIndicators.forEach((indicator) => {
+      expect(indicator.textContent).toContain('Live');
+    });
     expect(compiled.textContent).toContain('ssd1306');
     expect(compiled.textContent).toContain('I²C address: 0x3C');
     expect(compiled.textContent).toContain('Resolution: 128 × 64 px');

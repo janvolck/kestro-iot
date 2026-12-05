@@ -251,6 +251,12 @@
               {{ moduleDeviceCount(module) }} {{ moduleDeviceCount(module) === 1 ? 'device' : 'devices' }}
             </span>
             <span class="module-count" *ngIf="peripheralError">Unavailable</span>
+            <span class="live-indicator module-live-indicator"
+                  *ngIf="!peripheralError && moduleDeviceCount(module) > 0"
+                  [class.unavailable]="moduleLiveStatusUnavailable(module)">
+              <span class="status-dot"></span>
+              {{ moduleLiveStatusUnavailable(module) ? 'Unavailable' : 'Live' }}
+            </span>
           </div>
           <h3>{{ module.name }}</h3>
           <p class="module-description">{{ module.description }}</p>

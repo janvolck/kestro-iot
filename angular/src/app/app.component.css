@@ -94,6 +94,8 @@ h1 { margin-bottom: 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04
 .module-symbol { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; color: var(--accent); background: var(--accent-soft); font-size: 20px; }
 .module-count { color: var(--text-muted); font-size: 10px; font-weight: 650; }
 .module-count.configured { color: var(--accent); }
+.module-live-indicator.unavailable { color: var(--danger); }
+.module-live-indicator.unavailable .status-dot { background: var(--danger-dot); box-shadow: none; }
 .module-card h3 { margin: 16px 0 5px; font-size: 15px; }
 .module-description { min-height: 32px; margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
 .device-list, .data-list { margin: 15px 0 0; padding: 0; list-style: none; }
@@ -105,7 +107,6 @@ h1 { margin-bottom: 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04
 .device-summary-details { display: flex; flex-wrap: wrap; gap: 5px 12px; color: var(--text-muted); line-height: 1.5; }
 .device-summary-details span { overflow-wrap: anywhere; white-space: pre-wrap; }
 .device-live-status { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid var(--divider); }
-.device-live-status .device-summary-details { gap: 5px 12px; }
 .device-live-status strong { color: var(--text-primary); font-weight: 650; }
 .device-live-status .empty-state, .device-live-unavailable { margin: 0; font-size: 10px; }
 .device-live-unavailable { color: var(--danger); }

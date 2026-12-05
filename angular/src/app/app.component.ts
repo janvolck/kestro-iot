@@ -326,6 +326,7 @@ export class AppComponent implements OnInit, OnDestroy {
   hardwarePermissionErrors: string[] = [];
   gpioError = false;
   sensorError = false;
+  displayError = false;
   networkError = false;
   networkSaving = false;
   networkSaveMessage = '';
@@ -464,6 +465,7 @@ export class AppComponent implements OnInit, OnDestroy {
         }));
 
         this.gpioError = gpio === null;
+        this.displayError = displayStatus === null;
         this.pinStatuses = gpio
           ? [
               ...gpio.inputs.map((pin) => this.toPinStatus(pin, 'Input')),
@@ -832,6 +834,16 @@ export class AppComponent implements OnInit, OnDestroy {
 
   moduleDeviceCount(module: PeripheralModule): number {
     return this.peripheralDetailsError ? module.devices.length : module.deviceDetails.length;
+  }
+
+  moduleLiveStatusUnavailable(module: PeripheralModule): boolean {
+    if (module.id === 'gpio') {
+      return this.gpioError;
+    }
+    if (module.id === 'sensors') {
+      return this.sensorError;
+    }
+    return this.displayError || module.deviceDetails.some((device) => device.statusUnavailable);
   }
 
   formattedDeviceDetails(device: PeripheralDeviceSummary): PeripheralDeviceDetail[] {
