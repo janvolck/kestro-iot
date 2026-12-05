@@ -19,28 +19,66 @@
       <section class="peripheral-pinout-visual" aria-labelledby="peripheral-pinout-visual-title">
         <h3 id="peripheral-pinout-visual-title">Physical wiring view</h3>
 
-        <div class="ssd1306-wiring-diagram" *ngIf="deviceType === 'ssd1306'">
+        <div class="peripheral-wiring-diagram" *ngIf="peripheralToSbcWires.length">
           <div class="wiring-diagram-headings">
-            <span>HOST / Kestro board</span>
-            <span>{{ isConfiguredConnection('spi') ? 'SPI MODULE PINS' : 'I²C MODULE PINS' }}</span>
+            <span>PERIPHERAL PINS</span>
+            <span>WIRE</span>
+            <span>SBC HEADER · {{ hostBoardLabel || 'UNRESOLVED' }}</span>
           </div>
-          <div class="wiring-diagram-row" *ngFor="let wire of ssd1306Wires">
-            <span class="wiring-source">{{ wire.source }}</span>
-            <span class="wiring-line" [ngClass]="'wire-' + wire.tone" aria-hidden="true"></span>
-            <span class="wiring-destination">{{ wire.destination }}</span>
+          <div class="wiring-diagram-row peripheral-to-sbc-wire"
+               *ngFor="let wire of peripheralToSbcWires"
+               [class.wiring-signal]="wire.status === 'configured'"
+               [class.wiring-suggested]="wire.status === 'suggested'">
+            <div class="wiring-source">
+              <strong>{{ wire.peripheralPin }}</strong>
+              <small>{{ wire.peripheralSignal }}</small>
+            </div>
+            <span class="wiring-line" [ngClass]="'wire-' + wire.tone"
+                  [class.wiring-unmapped]="wire.hostPhysicalPin === undefined"
+                  aria-hidden="true"></span>
+            <div class="wiring-destination"
+                 [class.wiring-unmapped]="wire.hostPhysicalPin === undefined">
+              <strong *ngIf="wire.hostPhysicalPin !== undefined">
+                Physical pin #{{ wire.hostPhysicalPin }}
+              </strong>
+              <strong *ngIf="wire.hostPhysicalPin === undefined">No verified physical pin</strong>
+              <span *ngIf="wire.hostPinLabel">{{ wire.hostPinLabel }}</span>
+              <small>{{ wire.hostIdentifier }}</small>
+            </div>
           </div>
           <p class="pinout-visual-caption">
-            Module connector order is not standardized. Match the labels printed on your module;
-            there is no universal connector pin 1. Wire colors are illustrative only.
+            Colored signal wires show configured pins. Red VCC and dark ground wires are suggestions only;
+            confirm the exact module's supply rating. Power and ground selections are not stored in Kestro.
+          </p>
+          <div class="wire-type-legend">
+            <span><i class="wire-power"></i>VCC</span>
+            <span><i class="wire-ground"></i>Ground</span>
+            <span><i class="wire-data"></i>Data</span>
+            <span><i class="wire-clock"></i>Clock</span>
+            <span><i class="wire-control"></i>Control</span>
+          </div>
+          <p class="pinout-visual-caption" *ngIf="unresolvedHostWires.length">
+            Dashed red lines have no verified physical position for this SBC; no pin is guessed.
           </p>
         </div>
+
+        <p class="pinout-visual-caption" *ngIf="!peripheralToSbcWires.length">
+          No configured signal pins are available to map to the host board.
+        </p>
+
+        <p class="pinout-visual-caption" *ngIf="deviceType === 'ssd1306'">
+          Module connector order is not standardized. Match the labels printed on your module;
+          there is no universal connector pin 1.
+        </p>
 
         <div class="dip28-diagram" *ngIf="deviceType === 'mcp23017'">
           <p class="pinout-visual-caption">TOP VIEW · ALIGN THE PACKAGE NOTCH UP</p>
           <div class="dip28-package">
             <div class="dip28-side dip28-left">
               <div class="dip28-pin" *ngFor="let pin of mcp23017LeftPins"
-                   [class.pin-one]="pin.physicalPin === '#1'">
+                   [class.pin-one]="pin.physicalPin === '#1'"
+                   [class.dip28-pin-configured]="configuredMcp23017Channel(pin)"
+                   [attr.title]="configuredMcp23017Channel(pin)?.id || null">
                 <span class="pin-one-marker" *ngIf="pin.physicalPin === '#1'">PIN 1</span>
                 <span class="dip28-number">{{ pin.physicalPin }}</span>
                 <span>{{ pin.signal }}</span>
@@ -53,7 +91,9 @@
             </div>
             <div class="dip28-side dip28-right">
               <div class="dip28-pin" *ngFor="let pin of mcp23017RightPins"
-                   [class.pin-one]="pin.physicalPin === '#1'">
+                   [class.pin-one]="pin.physicalPin === '#1'"
+                   [class.dip28-pin-configured]="configuredMcp23017Channel(pin)"
+                   [attr.title]="configuredMcp23017Channel(pin)?.id || null">
                 <span>{{ pin.signal }}</span>
                 <span class="dip28-number">{{ pin.physicalPin }}</span>
               </div>

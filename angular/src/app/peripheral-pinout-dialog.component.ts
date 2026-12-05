@@ -22,16 +22,43 @@ interface PeripheralPinoutDefinition {
   notes: string[];
 }
 
-interface PeripheralPinoutWire {
-  source: string;
-  destination: string;
-  tone: 'power' | 'ground' | 'clock' | 'data' | 'control';
+type PeripheralWireTone = 'power' | 'ground' | 'clock' | 'data' | 'control';
+
+type HostBusSignal = 'i2c-sda' | 'i2c-scl' | 'spi-sck' | 'spi-mosi' | 'spi-miso' | 'spi-cs0' | 'spi-cs1';
+
+interface PeripheralHostWire {
+  peripheralSignal: string;
+  hostIdentifier: string;
+  boardAlias?: string;
+  busSignal?: HostBusSignal;
+}
+
+interface ResolvedPeripheralHostWire extends PeripheralHostWire {
+  physicalPin: number;
+}
+
+interface PeripheralToSbcWire {
+  peripheralPin: string;
+  peripheralSignal: string;
+  hostIdentifier: string;
+  hostPhysicalPin?: number;
+  hostPinLabel?: string;
+  tone: PeripheralWireTone;
+  status: 'configured' | 'suggested';
 }
 
 export interface PeripheralPinoutChannel {
   pin: string;
   id: string;
   settings: Record<string, string>;
+}
+
+export interface PeripheralPinoutHostPin {
+  number: number;
+  label: string;
+  kind: 'power' | 'ground' | 'gpio' | 'analog';
+  boardAliases?: string[];
+  busSignals?: string[];
 }
 
 const mcp23017Channels: PeripheralPinoutSignal[] = [
@@ -229,6 +256,70 @@ const PERIPHERAL_PINOUTS: Record<string, PeripheralPinoutDefinition> = {
   }
 };
 
+const PERIPHERAL_SETTING_BY_SIGNAL: Record<string, string> = {
+  DATA: 'pin',
+  TRIG: 'trigger_pin',
+  ECHO: 'echo_pin',
+  DC: 'pin_dc',
+  CS: 'pin_cs',
+  RESET: 'pin_reset',
+  RS: 'rs',
+  E: 'enable'
+};
+
+interface PeripheralPowerWiring {
+  voltage: '3.3V' | '5V';
+  powerPin: string;
+  powerSignal: string;
+  groundPin: string;
+  groundSignal: string;
+}
+
+const PERIPHERAL_POWER_WIRING: Record<string, PeripheralPowerWiring> = {
+  mcp23017: {
+    voltage: '3.3V',
+    powerPin: '#9',
+    powerSignal: 'VDD',
+    groundPin: '#10',
+    groundSignal: 'VSS'
+  },
+  dht22: {
+    voltage: '3.3V',
+    powerPin: '#1',
+    powerSignal: 'VCC',
+    groundPin: '#4',
+    groundSignal: 'GND'
+  },
+  'hc-sr04': {
+    voltage: '5V',
+    powerPin: 'VCC',
+    powerSignal: 'Power',
+    groundPin: 'GND',
+    groundSignal: 'Ground'
+  },
+  ina260: {
+    voltage: '3.3V',
+    powerPin: 'VCC / VIN',
+    powerSignal: 'Module supply',
+    groundPin: 'GND',
+    groundSignal: 'Ground'
+  },
+  ssd1306: {
+    voltage: '3.3V',
+    powerPin: 'VCC',
+    powerSignal: 'Power',
+    groundPin: 'GND',
+    groundSignal: 'Ground'
+  },
+  hd44780: {
+    voltage: '5V',
+    powerPin: '#2',
+    powerSignal: 'VDD',
+    groundPin: '#1',
+    groundSignal: 'VSS'
+  }
+};
+
 @Component({
   selector: 'app-peripheral-pinout-dialog',
   templateUrl: './peripheral-pinout-dialog.component.html',
@@ -238,6 +329,8 @@ export class PeripheralPinoutDialogComponent {
   @Input() deviceType = '';
   @Input() settings: Record<string, string | number> = {};
   @Input() configuredPins: PeripheralPinoutChannel[] = [];
+  @Input() hostBoardLabel: string | null = null;
+  @Input() hostPins: PeripheralPinoutHostPin[] = [];
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly showHostPinout = new EventEmitter<void>();
 
@@ -257,30 +350,52 @@ export class PeripheralPinoutDialogComponent {
     return this.numberedPinsBetween(15, 28).reverse();
   }
 
-  get ssd1306Wires(): PeripheralPinoutWire[] {
-    if (this.settings['connection'] === 'spi') {
-      return [
-        { source: 'Module-rated supply', destination: 'VCC', tone: 'power' },
-        { source: 'Host ground', destination: 'GND', tone: 'ground' },
-        { source: 'board.SPI() · SCK', destination: 'SCK / D0', tone: 'clock' },
-        { source: 'board.SPI() · MOSI', destination: 'MOSI / D1', tone: 'data' },
-        { source: this.configuredPinSource('pin_dc'), destination: 'DC', tone: 'control' },
-        { source: this.configuredPinSource('pin_cs', true), destination: 'CS', tone: 'control' },
-        { source: this.configuredPinSource('pin_reset', true), destination: 'RES / RST', tone: 'control' }
-      ];
-    }
-
-    return [
-      { source: 'Module-rated supply', destination: 'VCC', tone: 'power' },
-      { source: 'Host ground', destination: 'GND', tone: 'ground' },
-      { source: 'board.I2C() · SDA', destination: 'SDA', tone: 'data' },
-      { source: 'board.I2C() · SCL', destination: 'SCL', tone: 'clock' },
-      { source: this.configuredPinSource('pin_reset', true), destination: 'RES / RST', tone: 'control' }
-    ];
-  }
-
   get numberedSignals(): PeripheralPinoutSignal[] {
     return this.visualSignals.filter((signal) => /^#\d+$/.test(signal.physicalPin));
+  }
+
+  configuredMcp23017Channel(signal: PeripheralPinoutSignal): PeripheralPinoutChannel | undefined {
+    if (!signal.channel) {
+      return undefined;
+    }
+    return this.configuredPins.find(
+      (pin) => pin.pin.toLowerCase() === signal.channel?.toLowerCase()
+    );
+  }
+
+  get resolvedHostWires(): ResolvedPeripheralHostWire[] {
+    return this.configuredHostWires.flatMap((wire) => {
+      const pin = this.resolveHostPin(wire);
+      return pin ? [{ ...wire, physicalPin: pin.number }] : [];
+    });
+  }
+
+  get peripheralToSbcWires(): PeripheralToSbcWire[] {
+    const signalWires = this.configuredHostWires.map((wire) => {
+      const hostPin = this.resolveHostPin(wire);
+      const peripheralSignal = this.peripheralSignalForWire(wire);
+      return {
+        peripheralPin: peripheralSignal?.physicalPin ?? 'Configured GPIO channel',
+        peripheralSignal: peripheralSignal?.signal ?? wire.peripheralSignal,
+        hostIdentifier: wire.hostIdentifier,
+        hostPhysicalPin: hostPin?.number,
+        hostPinLabel: hostPin?.label,
+        tone: this.wireTone(wire.peripheralSignal),
+        status: 'configured' as const
+      };
+    });
+
+    return [...this.suggestedPowerWires, ...signalWires].sort((left, right) => {
+      const leftNumber = Number(/^#(\d+)/.exec(left.peripheralPin)?.[1]);
+      const rightNumber = Number(/^#(\d+)/.exec(right.peripheralPin)?.[1]);
+      return Number.isNaN(leftNumber) || Number.isNaN(rightNumber)
+        ? 0
+        : leftNumber - rightNumber;
+    });
+  }
+
+  get unresolvedHostWires(): PeripheralHostWire[] {
+    return this.configuredHostWires.filter((wire) => !this.resolveHostPin(wire));
   }
 
   connectionFor(signal: PeripheralPinoutSignal): string {
@@ -312,9 +427,168 @@ export class PeripheralPinoutDialogComponent {
     return connection !== undefined && this.settings['connection'] === connection;
   }
 
+  get configuredHostWires(): PeripheralHostWire[] {
+    const i2cWires: PeripheralHostWire[] = [
+      { peripheralSignal: 'SDA', hostIdentifier: 'board.I2C() · SDA', busSignal: 'i2c-sda' },
+      { peripheralSignal: 'SCL', hostIdentifier: 'board.I2C() · SCL', busSignal: 'i2c-scl' }
+    ];
+    const boardPinWire = (setting: string, peripheralSignal: string): PeripheralHostWire[] => {
+      const boardAlias = this.settings[setting];
+      return boardAlias === undefined || !String(boardAlias).trim()
+        ? []
+        : [{ peripheralSignal, hostIdentifier: String(boardAlias), boardAlias: String(boardAlias) }];
+    };
+
+    if (this.deviceType === 'board') {
+      return this.configuredPins.map((pin) => ({
+        peripheralSignal: pin.id,
+        hostIdentifier: pin.pin,
+        boardAlias: pin.pin
+      }));
+    }
+
+    if (this.deviceType === 'mcp23017' || this.deviceType === 'ina260') {
+      return i2cWires;
+    }
+
+    if (this.deviceType === 'dht22') {
+      return boardPinWire('pin', 'DATA');
+    }
+
+    if (this.deviceType === 'hc-sr04') {
+      return [
+        ...boardPinWire('trigger_pin', 'TRIG'),
+        ...boardPinWire('echo_pin', 'ECHO')
+      ];
+    }
+
+    if (this.deviceType === 'ssd1306') {
+      if (this.settings['connection'] === 'spi') {
+        return [
+          { peripheralSignal: 'SCK', hostIdentifier: 'board.SPI() · SCK', busSignal: 'spi-sck' },
+          { peripheralSignal: 'MOSI', hostIdentifier: 'board.SPI() · MOSI', busSignal: 'spi-mosi' },
+          ...boardPinWire('pin_dc', 'DC'),
+          ...boardPinWire('pin_cs', 'CS'),
+          ...boardPinWire('pin_reset', 'RESET')
+        ];
+      }
+
+      return [
+        ...i2cWires,
+        ...boardPinWire('pin_reset', 'RESET')
+      ];
+    }
+
+    if (this.deviceType === 'hd44780') {
+      const dataPins = this.usesEightBitLcdMode
+        ? [0, 1, 2, 3, 4, 5, 6, 7]
+        : [4, 5, 6, 7];
+      return [
+        ...boardPinWire('rs', 'RS'),
+        ...boardPinWire('enable', 'E'),
+        ...dataPins.flatMap((index) => boardPinWire(`db${index}`, `DB${index}`))
+      ];
+    }
+
+    return [];
+  }
+
   private get activeGroup(): PeripheralPinoutGroup | undefined {
     return this.pinout?.groups.find((group) => this.isConfiguredConnection(group.connection))
       ?? this.pinout?.groups[0];
+  }
+
+  private get suggestedPowerWires(): PeripheralToSbcWire[] {
+    const powerWiring = PERIPHERAL_POWER_WIRING[this.deviceType];
+    if (!powerWiring) {
+      return [];
+    }
+
+    const powerPin = this.hostPins.find((pin) =>
+      pin.kind === 'power' && this.isVoltageRail(pin.label, powerWiring.voltage)
+    );
+    const groundPin = this.hostPins.find((pin) => pin.kind === 'ground');
+    return [
+      {
+        peripheralPin: powerWiring.powerPin,
+        peripheralSignal: `${powerWiring.powerSignal} · suggested ${powerWiring.voltage}`,
+        hostIdentifier: `Suggested ${powerWiring.voltage} rail; confirm module rating`,
+        hostPhysicalPin: powerPin?.number,
+        hostPinLabel: powerPin?.label,
+        tone: 'power',
+        status: 'suggested'
+      },
+      {
+        peripheralPin: powerWiring.groundPin,
+        peripheralSignal: powerWiring.groundSignal,
+        hostIdentifier: 'Suggested ground; verify physical connection',
+        hostPhysicalPin: groundPin?.number,
+        hostPinLabel: groundPin?.label,
+        tone: 'ground',
+        status: 'suggested'
+      }
+    ];
+  }
+
+  private peripheralSignalForWire(wire: PeripheralHostWire): PeripheralPinoutSignal | undefined {
+    if (this.deviceType === 'board') {
+      return undefined;
+    }
+
+    const signalName = wire.peripheralSignal.toUpperCase();
+    const normalizedSignal = signalName.replace(/[^A-Z0-9]/g, '');
+    const setting = /^DB[0-7]$/.test(signalName)
+      ? signalName.toLowerCase()
+      : PERIPHERAL_SETTING_BY_SIGNAL[signalName];
+
+    return this.visualSignals.find((signal) => {
+      if (setting && signal.setting === setting) {
+        return true;
+      }
+
+      return [signal.physicalPin, signal.signal].some((label) => {
+        const normalizedLabel = label.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        return normalizedLabel === normalizedSignal || normalizedLabel.startsWith(normalizedSignal);
+      });
+    });
+  }
+
+  private wireTone(signal: string): PeripheralWireTone {
+    const normalizedSignal = signal.toUpperCase();
+    if (normalizedSignal === 'SCL' || normalizedSignal === 'SCK') {
+      return 'clock';
+    }
+    if (
+      normalizedSignal === 'SDA'
+      || normalizedSignal === 'MOSI'
+      || normalizedSignal === 'MISO'
+      || normalizedSignal === 'DATA'
+      || /^DB[0-7]$/.test(normalizedSignal)
+    ) {
+      return 'data';
+    }
+    return 'control';
+  }
+
+  private isVoltageRail(label: string, voltage: PeripheralPowerWiring['voltage']): boolean {
+    return voltage === '5V'
+      ? /^5(?:\.0)?V$/i.test(label.trim())
+      : /^3\.3V$/i.test(label.trim());
+  }
+
+  private get usesEightBitLcdMode(): boolean {
+    return [0, 1, 2, 3].every((index) => {
+      const pin = this.settings[`db${index}`];
+      return pin !== undefined && String(pin).trim().length > 0;
+    });
+  }
+
+  private resolveHostPin(wire: PeripheralHostWire): PeripheralPinoutHostPin | undefined {
+    const boardAlias = wire.boardAlias;
+    if (boardAlias) {
+      return this.hostPins.find((pin) => pin.boardAliases?.includes(boardAlias));
+    }
+    return this.hostPins.find((pin) => wire.busSignal !== undefined && pin.busSignals?.includes(wire.busSignal));
   }
 
   private numberedPinsBetween(first: number, last: number): PeripheralPinoutSignal[] {
@@ -324,11 +598,4 @@ export class PeripheralPinoutDialogComponent {
     });
   }
 
-  private configuredPinSource(setting: string, optional = false): string {
-    const pin = this.settings[setting];
-    if (pin !== undefined && String(pin).trim()) {
-      return `Kestro board pin ${pin}`;
-    }
-    return optional ? `Optional; ${setting} not configured` : `Configure ${setting} in Kestro`;
-  }
 }

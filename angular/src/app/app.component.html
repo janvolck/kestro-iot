@@ -48,6 +48,8 @@
     [deviceType]="pinoutType"
     [settings]="selectedPeripheralPinoutDevice?.settings ?? {}"
     [configuredPins]="selectedPeripheralPinoutDevice?.pins ?? []"
+    [hostBoardLabel]="activePinoutProfile?.label ?? deviceModel"
+    [hostPins]="activePinoutProfile?.pins ?? []"
     (closed)="closePeripheralPinoutDialog()"
     (showHostPinout)="openHostPinoutFromPeripheral()">
   </app-peripheral-pinout-dialog>

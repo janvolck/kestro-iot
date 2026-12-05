@@ -306,6 +306,12 @@ describe('AppComponent', () => {
     expect(odroidRows[18].querySelectorAll('span')[2].textContent).toContain('ADC.AIN2');
     expect(odroidRows[19].querySelectorAll('span')[5].textContent).toContain('ADC.AIN0');
     expect(compiled.textContent).toContain('I(P/D)');
+    expect(fixture.componentInstance.activePinoutProfile?.pins
+      .find((pin) => pin.number === 3)?.boardAliases).toContain('D3');
+    expect(fixture.componentInstance.activePinoutProfile?.pins
+      .find((pin) => pin.number === 3)?.busSignals).toContain('i2c-sda');
+    expect(fixture.componentInstance.activePinoutProfile?.pins
+      .find((pin) => pin.number === 24)?.busSignals).toContain('spi-cs0');
     fixture.destroy();
   }));
 
@@ -344,6 +350,18 @@ describe('AppComponent', () => {
     expect(fixture.componentInstance.pinoutRows.length).toBe(20);
     expect(fixture.componentInstance.pinoutRows[1].left.label).toContain('SDA.1');
     expect(fixture.componentInstance.pinoutRows[19].right.label).toContain('GPIO6A4');
+
+    fixture.componentInstance.selectPinoutProfile('raspberry-pi-40');
+    expect(fixture.componentInstance.activePinoutProfile?.pins
+      .find((pin) => pin.number === 15)?.boardAliases).toContain('D22');
+    expect(fixture.componentInstance.activePinoutProfile?.pins
+      .find((pin) => pin.number === 3)?.busSignals).toContain('i2c-sda');
+
+    fixture.componentInstance.selectPinoutProfile('raspberry-pi-26');
+    expect(fixture.componentInstance.activePinoutProfile?.pins
+      .find((pin) => pin.number === 3)?.boardAliases).not.toContain('D2');
+    expect(fixture.componentInstance.activePinoutProfile?.pins
+      .find((pin) => pin.number === 3)?.label).toContain('Rev 1');
     fixture.destroy();
   }));
 

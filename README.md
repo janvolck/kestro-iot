@@ -77,3 +77,10 @@ header diagrams mark pin 1 where numbering is standardized. Breakout-board
 connector order and power requirements can vary; where there is no universal
 pin 1, the diagram uses printed signal labels instead. Check the exact board's
 silkscreen and documentation before wiring.
+
+Configured peripheral pinout dialogs pair each peripheral pin with its mapped
+SBC header pin and show the connection as a colored wire. Raspberry Pi and
+ODROID-C4 aliases are mapped to header positions; when a profile's alias mapping
+is not verified, no physical pin is guessed. VCC and ground are shown as
+suggestions (3.3V for most modules; 5V for common HC-SR04 and HD44780 modules),
+not saved wiring. Always verify the exact module's supply rating before use.

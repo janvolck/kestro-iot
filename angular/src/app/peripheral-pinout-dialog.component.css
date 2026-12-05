@@ -22,17 +22,25 @@
 .peripheral-pinout-visual { margin-bottom: 14px; padding: 13px; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-subtle); }
 .peripheral-pinout-visual > h3 { margin: 0 0 12px; color: var(--text-primary); font-size: 12px; }
 .pinout-visual-caption { margin: 10px 0 0; color: var(--text-muted); font-size: 9px; line-height: 1.5; text-align: center; }
-.wiring-diagram-headings, .wiring-diagram-row { display: grid; grid-template-columns: minmax(125px, 1fr) 58px minmax(125px, 1fr); align-items: center; gap: 8px; }
-.wiring-diagram-headings { color: var(--text-muted); font-size: 8px; font-weight: 750; letter-spacing: .08em; text-align: center; }
-.wiring-diagram-row { margin-top: 7px; }
-.wiring-source, .wiring-destination { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-secondary); font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
-.wiring-destination { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
-.wiring-line { height: 3px; border-radius: 3px; }
+.wiring-diagram-headings, .wiring-diagram-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1.1fr); align-items: center; gap: 10px; }
+.wiring-diagram-headings { color: var(--text-muted); font-size: 10px; font-weight: 750; letter-spacing: .06em; text-align: center; }
+.wiring-diagram-row { margin-top: 9px; }
+.wiring-source, .wiring-destination { display: grid; gap: 3px; min-width: 0; min-height: 48px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text-secondary); font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.wiring-source strong, .wiring-destination strong { color: var(--text-primary); font-size: 11px; }
+.wiring-source small, .wiring-destination small { color: var(--text-muted); font-size: 10px; }
+.wiring-destination strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.wiring-line { height: 4px; border-radius: 4px; }
+.wiring-line.wiring-unmapped { height: 0; border-top: 2px dashed #b42318; }
+.wiring-destination.wiring-unmapped { border-color: var(--warning); background: var(--warning-background); color: var(--warning); }
+.wiring-destination.wiring-unmapped strong, .wiring-destination.wiring-unmapped small { color: var(--warning); }
 .wire-power { background: #d04444; }
 .wire-ground { background: #4b5563; }
-.wire-clock { background: #c28a18; }
-.wire-data { background: #3276bd; }
-.wire-control { background: #6f55aa; }
+.wire-clock { background: #b77908; }
+.wire-data { background: #2874b8; }
+.wire-control { background: #7154a3; }
+.wire-type-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin-top: 12px; color: var(--text-muted); font-size: 10px; }
+.wire-type-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.wire-type-legend i { width: 18px; height: 4px; border-radius: 4px; }
 .dip28-diagram { overflow-x: auto; }
 .dip28-package { display: grid; grid-template-columns: minmax(145px, 1fr) 112px minmax(145px, 1fr); align-items: stretch; min-width: 475px; max-width: 590px; margin: 0 auto; }
 .dip28-side { display: grid; grid-template-rows: repeat(14, minmax(17px, 1fr)); padding: 10px 0; }
@@ -40,6 +48,8 @@
 .dip28-pin:last-child { border-bottom: 1px solid var(--border); }
 .dip28-left .dip28-pin { justify-content: flex-end; }
 .dip28-number { color: var(--text-muted); }
+.dip28-pin-configured { background: #e8f6f3; color: #155e63; font-weight: 800; }
+.dip28-pin-configured .dip28-number { color: #087f82; }
 .dip28-pin.pin-one { background: #fff0ed; color: #861d16; font-weight: 800; }
 .dip28-pin .pin-one-marker { padding: 2px 4px; border-radius: 3px; background: #b42318; color: #fff; font: 700 7px ui-sans-serif, sans-serif; white-space: nowrap; }
 .dip28-body { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 2px solid #526174; border-radius: 30px 30px 5px 5px; background: #273446; color: #fff; text-align: center; }
@@ -86,12 +96,14 @@
 .host-channel span { font-size: 9px; }
 .host-channel small { color: #59677a; font-size: 8px; }
 .host-board-card > p { margin: 10px 0 2px; color: #d2dbe6; font-size: 9px; }
-
 @media (max-width: 560px) {
   .peripheral-pinout-groups { grid-template-columns: 1fr; }
   .peripheral-pinout-dialog { padding: 18px; }
-  .wiring-diagram-headings, .wiring-diagram-row { grid-template-columns: minmax(85px, 1fr) 24px minmax(85px, 1fr); gap: 5px; }
-  .wiring-source, .wiring-destination { padding: 5px; font-size: 8px; }
+  .wiring-diagram-headings, .wiring-diagram-row { grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1.1fr); gap: 5px; }
+  .wiring-diagram-headings { font-size: 8px; }
+  .wiring-source, .wiring-destination { min-height: 44px; padding: 6px; font-size: 10px; }
+  .wiring-source strong, .wiring-destination strong { font-size: 10px; }
+  .wiring-source small, .wiring-destination small { font-size: 9px; }
   .host-channel { grid-template-columns: .8fr 1fr; }
   .host-channel small { grid-column: 2; }
 }

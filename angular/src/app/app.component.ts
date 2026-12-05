@@ -2,7 +2,10 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { BehaviorSubject, forkJoin, of, Subject, timer } from 'rxjs';
 import { catchError, distinctUntilChanged, filter, switchMap, takeUntil } from 'rxjs/operators';
-import { PeripheralPinoutChannel } from './peripheral-pinout-dialog.component';
+import {
+  PeripheralPinoutChannel,
+  PeripheralPinoutHostPin
+} from './peripheral-pinout-dialog.component';
 
 type RefreshInterval = 1 | 5 | 10 | 15 | 20 | 25 | 30;
 type ThemePreference = 'system' | 'light' | 'dark';
@@ -18,12 +21,9 @@ type PinoutProfileId =
   | 'raspberry-pi-40'
   | 'odroid-c4'
   | 'asus-tinker-board-rk3288';
-type PinoutPinKind = 'power' | 'ground' | 'gpio' | 'analog';
+type PinoutPinKind = PeripheralPinoutHostPin['kind'];
 
-interface PinoutPin {
-  number: number;
-  label: string;
-  kind: PinoutPinKind;
+interface PinoutPin extends PeripheralPinoutHostPin {
   defaultState?: string;
   gpioExportNo?: string;
   netName?: string;
@@ -184,21 +184,98 @@ const ASUS_TINKER_BOARD_RK3288_PINS: PinoutPin[] = [
   { number: 40, label: 'GPIO6A4 · CPU 188 · wPi 29', kind: 'gpio' }
 ];
 
+const RASPBERRY_PI_BUS_SIGNALS: Record<number, string[]> = {
+  3: ['i2c-sda'],
+  5: ['i2c-scl'],
+  19: ['spi-mosi'],
+  21: ['spi-miso'],
+  23: ['spi-sck'],
+  24: ['spi-cs0'],
+  26: ['spi-cs1']
+};
+const RASPBERRY_PI_BOARD_ALIASES: Record<number, string[]> = {
+  3: ['SDA'],
+  5: ['SCL'],
+  7: ['CE1'],
+  8: ['CE0'],
+  9: ['MISO'],
+  10: ['MOSI'],
+  11: ['SCLK', 'SCK']
+};
+
+const raspberryPi40Pinout = RASPBERRY_PI_40_PINS.map((pin) => {
+  const gpioNumber = /^GPIO(\d+)/.exec(pin.label)?.[1];
+  return {
+    ...pin,
+    boardAliases: [
+      ...(gpioNumber ? [`D${gpioNumber}`] : []),
+      ...(RASPBERRY_PI_BOARD_ALIASES[pin.number] ?? [])
+    ],
+    busSignals: RASPBERRY_PI_BUS_SIGNALS[pin.number] ?? []
+  };
+});
+
+const raspberryPi26Pinout = raspberryPi40Pinout.slice(0, 26).map((pin) => {
+  if (pin.number === 3) {
+    return {
+      ...pin,
+      label: 'SDA · GPIO0 (Rev 1) / GPIO2 (Rev 2)',
+      boardAliases: pin.boardAliases?.filter((alias) => alias !== 'D2')
+    };
+  }
+  if (pin.number === 5) {
+    return {
+      ...pin,
+      label: 'SCL · GPIO1 (Rev 1) / GPIO3 (Rev 2)',
+      boardAliases: pin.boardAliases?.filter((alias) => alias !== 'D3')
+    };
+  }
+  return pin;
+});
+
+const ODROID_C4_D_PINS = new Set([
+  3, 5, 7, 8, 10, 11, 12, 13, 15, 16, 18, 19, 21, 22, 23, 24, 26, 27,
+  28, 29, 31, 32, 33, 35, 36
+]);
+const ODROID_C4_BUS_SIGNALS: Record<number, string[]> = {
+  3: ['i2c-sda'],
+  5: ['i2c-scl'],
+  19: ['spi-mosi'],
+  21: ['spi-miso'],
+  23: ['spi-sck'],
+  24: ['spi-cs0'],
+  26: ['spi-cs1']
+};
+const odroidC4Pinout = ODROID_C4_PINS.map((pin) => ({
+  ...pin,
+  boardAliases: [
+    ...(ODROID_C4_D_PINS.has(pin.number) ? [`D${pin.number}`] : []),
+    ...(pin.number === 3 ? ['SDA'] : []),
+    ...(pin.number === 5 ? ['SCL'] : []),
+    ...(pin.number === 23 ? ['SCLK', 'SCK'] : []),
+    ...(pin.number === 19 ? ['MOSI'] : []),
+    ...(pin.number === 21 ? ['MISO'] : []),
+    ...(pin.number === 24 ? ['CS0', 'SPI_CS0'] : []),
+    ...(pin.number === 26 ? ['CS1'] : [])
+  ],
+  busSignals: ODROID_C4_BUS_SIGNALS[pin.number] ?? []
+}));
+
 const PINOUT_PROFILES: PinoutProfile[] = [
   {
     id: 'raspberry-pi-26',
     label: 'Raspberry Pi 1 Model A/B (26-pin)',
-    pins: RASPBERRY_PI_40_PINS.slice(0, 26)
+    pins: raspberryPi26Pinout
   },
   {
     id: 'raspberry-pi-40',
     label: 'Raspberry Pi 1 A+/B+ and Pi 2–5 (40-pin)',
-    pins: RASPBERRY_PI_40_PINS
+    pins: raspberryPi40Pinout
   },
   {
     id: 'odroid-c4',
     label: 'ODROID-C4 (40-pin)',
-    pins: ODROID_C4_PINS
+    pins: odroidC4Pinout
   },
   {
     id: 'asus-tinker-board-rk3288',
@@ -547,6 +624,10 @@ export class AppComponent implements OnInit, OnDestroy {
 
   get pinoutProfiles(): PinoutProfile[] {
     return PINOUT_PROFILES;
+  }
+
+  get activePinoutProfile(): PinoutProfile | null {
+    return PINOUT_PROFILES.find((profile) => profile.id === this.pinoutProfileId) ?? null;
   }
 
   get pinoutRows(): PinoutRow[] {
