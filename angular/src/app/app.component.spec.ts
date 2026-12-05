@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { AppComponent } from './app.component';
 import { ConfigurationPanelComponent } from './configuration-panel.component';
+import { PeripheralPinoutDialogComponent } from './peripheral-pinout-dialog.component';
 
 describe('AppComponent', () => {
   let httpMock: HttpTestingController;
@@ -10,7 +11,11 @@ describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [FormsModule, HttpClientTestingModule],
-      declarations: [AppComponent, ConfigurationPanelComponent],
+      declarations: [
+        AppComponent,
+        ConfigurationPanelComponent,
+        PeripheralPinoutDialogComponent
+      ],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
@@ -189,6 +194,20 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('.network-editor')).toBeNull();
     expect(compiled.querySelector('app-configuration-panel')).toBeNull();
     expect(compiled.querySelector('[role="dialog"]')).toBeNull();
+
+    const displayDriver = Array.from(
+      compiled.querySelectorAll<HTMLButtonElement>('.device-driver')
+    ).find((button) => button.textContent?.trim() === 'ssd1306');
+    displayDriver?.click();
+    fixture.detectChanges();
+    expect(compiled.querySelector('.peripheral-pinout-dialog')?.textContent)
+      .toContain('I²C connection');
+    expect(compiled.querySelector('.peripheral-pinout-dialog')?.textContent)
+      .toContain('Configured');
+    compiled.querySelector<HTMLButtonElement>(
+      '.peripheral-pinout-dialog [aria-label="Close peripheral pinout"]'
+    )?.click();
+    fixture.detectChanges();
 
     compiled.querySelector<HTMLButtonElement>('.account-button')?.click();
     fixture.detectChanges();

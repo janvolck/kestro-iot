@@ -39,6 +39,16 @@ describe('ConfigurationPanelComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('room.light');
     expect(fixture.nativeElement.textContent).toContain('Changes require an application restart');
+    const pinoutButtons = fixture.nativeElement.querySelectorAll(
+      '.supported-driver-pinout'
+    ) as NodeListOf<HTMLButtonElement>;
+    expect(pinoutButtons.length).toBe(7);
+    const requestedPinouts: string[] = [];
+    fixture.componentInstance.pinoutRequested.subscribe((type) => requestedPinouts.push(type));
+    const hcSr04Pinout = Array.from(pinoutButtons)
+      .find((button) => button.textContent?.includes('HC-SR04'));
+    hcSr04Pinout?.click();
+    expect(requestedPinouts).toEqual(['hc-sr04']);
 
     const gpioToggle = fixture.nativeElement.querySelector(
       '.configuration-category-toggle[aria-controls="configuration-category-gpio"]'

@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { BehaviorSubject, forkJoin, of, Subject, timer } from 'rxjs';
 import { catchError, distinctUntilChanged, filter, switchMap, takeUntil } from 'rxjs/operators';
+import { PeripheralPinoutChannel } from './peripheral-pinout-dialog.component';
 
 type RefreshInterval = 1 | 5 | 10 | 15 | 20 | 25 | 30;
 type ThemePreference = 'system' | 'light' | 'dark';
@@ -217,11 +218,7 @@ interface PeripheralDeviceSummary {
   id: string;
   type: string;
   settings: Record<string, string>;
-  pins?: {
-    pin: string;
-    id: string;
-    settings: Record<string, string>;
-  }[];
+  pins?: PeripheralPinoutChannel[];
 }
 
 interface PeripheralLiveReading {
@@ -321,6 +318,8 @@ export class AppComponent implements OnInit, OnDestroy {
   deviceModel: string | null = null;
   showPinoutDialog = false;
   pinoutProfileId: PinoutProfileId | null = null;
+  selectedPeripheralPinoutType: string | null = null;
+  selectedPeripheralPinoutDevice: PeripheralDeviceSummary | null = null;
   peripheralError = false;
   peripheralDetailsError = false;
   hardwarePermissionErrors: string[] = [];
@@ -521,6 +520,21 @@ export class AppComponent implements OnInit, OnDestroy {
 
   openPinoutDialog(): void {
     this.showPinoutDialog = true;
+  }
+
+  openPeripheralPinout(type: string, device: PeripheralDeviceSummary | null = null): void {
+    this.selectedPeripheralPinoutType = type;
+    this.selectedPeripheralPinoutDevice = device;
+  }
+
+  closePeripheralPinoutDialog(): void {
+    this.selectedPeripheralPinoutType = null;
+    this.selectedPeripheralPinoutDevice = null;
+  }
+
+  openHostPinoutFromPeripheral(): void {
+    this.closePeripheralPinoutDialog();
+    this.openPinoutDialog();
   }
 
   closePinoutDialog(): void {

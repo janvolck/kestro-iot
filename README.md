@@ -67,3 +67,13 @@ headers. The ODROID-C4 profile uses its Linux GPIO line names; pins without a
 mapping in that device-tree source are marked as unmapped. GPIO pins use 3.3V
 logic and are not 5V tolerant. Verify the specific board documentation before
 connecting hardware.
+
+Configured peripheral driver names open a wiring reference mapping physical
+package pin numbers or connector labels to signals and Kestro settings. The
+dialog displays configured board-pin values and GPIO channel assignments. In
+system mode, the Peripheral configuration panel also lists pinout references
+for every supported driver, including unconfigured devices. DIP and standard
+header diagrams mark pin 1 where numbering is standardized. Breakout-board
+connector order and power requirements can vary; where there is no universal
+pin 1, the diagram uses printed signal labels instead. Check the exact board's
+silkscreen and documentation before wiring.

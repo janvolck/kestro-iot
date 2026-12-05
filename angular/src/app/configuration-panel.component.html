@@ -11,6 +11,24 @@
     Configure GPIO, sensor, and display devices. Save writes the configuration file; use
     Restart application in the account menu to apply changes.
   </p>
+  <aside class="supported-pinouts" aria-labelledby="supported-pinouts-title" *ngIf="!loading">
+    <div>
+      <h3 id="supported-pinouts-title">Supported module pinouts</h3>
+      <p>View physical pin and connector mappings for every supported driver, including devices not yet configured.</p>
+    </div>
+    <div class="supported-pinout-categories">
+      <section *ngFor="let category of categories">
+        <h4>{{ category.label }}</h4>
+        <div class="supported-pinout-links">
+          <button type="button" class="secondary-button supported-driver-pinout"
+                  *ngFor="let type of deviceTypes[category.id]"
+                  (click)="requestPinout(type.value)">
+            {{ type.label }}
+          </button>
+        </div>
+      </section>
+    </div>
+  </aside>
   <p class="configuration-message" [class.error]="messageIsError" *ngIf="message" role="status">
     {{ message }}
   </p>

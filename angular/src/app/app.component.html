@@ -43,6 +43,15 @@
     </div>
   </header>
 
+  <app-peripheral-pinout-dialog
+    *ngIf="selectedPeripheralPinoutType as pinoutType"
+    [deviceType]="pinoutType"
+    [settings]="selectedPeripheralPinoutDevice?.settings ?? {}"
+    [configuredPins]="selectedPeripheralPinoutDevice?.pins ?? []"
+    (closed)="closePeripheralPinoutDialog()"
+    (showHostPinout)="openHostPinoutFromPeripheral()">
+  </app-peripheral-pinout-dialog>
+
   <div class="dialog-backdrop" *ngIf="showLoginDialog"
        (click)="closeLoginDialog()" (keydown.escape)="closeLoginDialog()">
     <section class="login-dialog" role="dialog" aria-modal="true"
@@ -266,7 +275,10 @@
               <li *ngFor="let device of module.deviceDetails">
                 <div class="device-summary-heading">
                   <strong>{{ device.id }}</strong>
-                  <span class="device-driver">{{ device.type }}</span>
+                  <button type="button" class="device-driver pinout-link"
+                          (click)="openPeripheralPinout(device.type, device)">
+                    {{ device.type }}
+                  </button>
                 </div>
                 <div class="device-summary-details" *ngIf="formattedDeviceDetails(device).length">
                   <span *ngFor="let detail of formattedDeviceDetails(device)">
@@ -313,6 +325,7 @@
     </section>
 
     <app-configuration-panel *ngIf="networkAdminAuthorized"
+                             (pinoutRequested)="openPeripheralPinout($event)"
                              (sessionExpired)="onConfigurationSessionExpired()">
     </app-configuration-panel>
 

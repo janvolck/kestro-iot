@@ -1,4 +1,11 @@
 .configuration-intro { margin: -5px 0 16px; color: var(--text-muted); font-size: 11px; line-height: 1.5; }
+.supported-pinouts { display: grid; gap: 12px; margin-bottom: 16px; padding: 15px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-subtle); }
+.supported-pinouts h3 { margin: 0 0 5px; font-size: 13px; }
+.supported-pinouts p { margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
+.supported-pinout-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.supported-pinout-categories h4 { margin: 0 0 7px; color: var(--text-secondary); font-size: 10px; }
+.supported-pinout-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.supported-pinout-links .secondary-button { min-height: 29px; }
 .configuration-message { margin: 0 0 14px; color: var(--accent); font-size: 11px; line-height: 1.5; }
 .configuration-message.error { color: var(--danger); }
 .configuration-categories { display: grid; gap: 14px; }
@@ -34,6 +41,7 @@
   .configuration-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gpio-channel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gpio-channel .remove-button { grid-column: 2; }
+  .supported-pinout-categories { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 420px) {

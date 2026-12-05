@@ -38,6 +38,7 @@ interface SettingField {
 })
 export class ConfigurationPanelComponent implements OnInit {
   @Output() readonly sessionExpired = new EventEmitter<void>();
+  @Output() readonly pinoutRequested = new EventEmitter<string>();
 
   private readonly settingFieldsCache = new WeakMap<
     PeripheralDeviceConfiguration,
@@ -121,6 +122,10 @@ export class ConfigurationPanelComponent implements OnInit {
 
   toggleCategory(categoryId: ConfigurationCategoryId): void {
     this.expandedCategories[categoryId] = !this.expandedCategories[categoryId];
+  }
+
+  requestPinout(type: string): void {
+    this.pinoutRequested.emit(type);
   }
 
   removeDevice(category: ConfigurationCategory, index: number): void {

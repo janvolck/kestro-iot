@@ -1,0 +1,188 @@
+<div class="peripheral-pinout-backdrop" *ngIf="pinout"
+     (click)="closed.emit()" (keydown.escape)="closed.emit()">
+  <section class="peripheral-pinout-dialog" role="dialog" aria-modal="true"
+           aria-labelledby="peripheral-pinout-title" (click)="$event.stopPropagation()">
+    <ng-container *ngIf="pinout as info">
+      <header class="peripheral-pinout-heading">
+        <div>
+          <p class="eyebrow">DRIVER PINOUT</p>
+          <h2 id="peripheral-pinout-title">{{ info.title }}</h2>
+          <p class="peripheral-pinout-description">{{ info.description }}</p>
+          <p class="peripheral-pinout-description" *ngIf="settings['address'] !== undefined">
+            Configured I²C address: {{ settings['address'] }}
+          </p>
+        </div>
+        <button type="button" class="peripheral-pinout-close"
+                aria-label="Close peripheral pinout" (click)="closed.emit()">×</button>
+      </header>
+
+      <section class="peripheral-pinout-visual" aria-labelledby="peripheral-pinout-visual-title">
+        <h3 id="peripheral-pinout-visual-title">Physical wiring view</h3>
+
+        <div class="ssd1306-wiring-diagram" *ngIf="deviceType === 'ssd1306'">
+          <div class="wiring-diagram-headings">
+            <span>HOST / Kestro board</span>
+            <span>{{ isConfiguredConnection('spi') ? 'SPI MODULE PINS' : 'I²C MODULE PINS' }}</span>
+          </div>
+          <div class="wiring-diagram-row" *ngFor="let wire of ssd1306Wires">
+            <span class="wiring-source">{{ wire.source }}</span>
+            <span class="wiring-line" [ngClass]="'wire-' + wire.tone" aria-hidden="true"></span>
+            <span class="wiring-destination">{{ wire.destination }}</span>
+          </div>
+          <p class="pinout-visual-caption">
+            Module connector order is not standardized. Match the labels printed on your module;
+            there is no universal connector pin 1. Wire colors are illustrative only.
+          </p>
+        </div>
+
+        <div class="dip28-diagram" *ngIf="deviceType === 'mcp23017'">
+          <p class="pinout-visual-caption">TOP VIEW · ALIGN THE PACKAGE NOTCH UP</p>
+          <div class="dip28-package">
+            <div class="dip28-side dip28-left">
+              <div class="dip28-pin" *ngFor="let pin of mcp23017LeftPins"
+                   [class.pin-one]="pin.physicalPin === '#1'">
+                <span class="pin-one-marker" *ngIf="pin.physicalPin === '#1'">PIN 1</span>
+                <span class="dip28-number">{{ pin.physicalPin }}</span>
+                <span>{{ pin.signal }}</span>
+              </div>
+            </div>
+            <div class="dip28-body">
+              <span class="dip28-notch" aria-hidden="true"></span>
+              <strong>MCP23017</strong>
+              <small>28-pin DIP</small>
+            </div>
+            <div class="dip28-side dip28-right">
+              <div class="dip28-pin" *ngFor="let pin of mcp23017RightPins"
+                   [class.pin-one]="pin.physicalPin === '#1'">
+                <span>{{ pin.signal }}</span>
+                <span class="dip28-number">{{ pin.physicalPin }}</span>
+              </div>
+            </div>
+          </div>
+          <p class="pinout-visual-caption">
+            Pin 1 is marked in red; breakout-board headers may use a different physical layout.
+          </p>
+        </div>
+
+        <div class="dht22-diagram" *ngIf="deviceType === 'dht22'">
+          <div class="dht22-body">
+            <span>FRONT VIEW</span>
+            <strong>DHT22 / AM2302</strong>
+            <span class="dht22-grille" aria-hidden="true"><i></i><i></i><i></i></span>
+          </div>
+          <div class="dht22-leads">
+            <div class="dht22-lead" *ngFor="let pin of numberedSignals"
+                 [class.pin-one]="pin.physicalPin === '#1'">
+              <span class="lead-stem" aria-hidden="true"></span>
+              <div class="lead-label">
+                <span class="pin-one-marker" *ngIf="pin.physicalPin === '#1'">PIN 1</span>
+                <strong>{{ pin.physicalPin }}</strong>
+                <b>{{ pin.signal }}</b>
+                <small>{{ connectionFor(pin) }}</small>
+              </div>
+            </div>
+          </div>
+          <p class="pinout-visual-caption">
+            View the grille from the front with the leads pointing down. Pin 1 is on the left.
+          </p>
+        </div>
+
+        <div class="lcd16-diagram" *ngIf="deviceType === 'hd44780'">
+          <p class="pinout-visual-caption">FRONT VIEW · STANDARD SINGLE-ROW 16-PIN HEADER</p>
+          <div class="lcd16-header">
+            <div class="lcd16-contact" *ngFor="let pin of numberedSignals"
+                 [class.pin-one]="pin.physicalPin === '#1'">
+              <span class="pin-one-marker" *ngIf="pin.physicalPin === '#1'">PIN 1</span>
+              <strong>{{ pin.physicalPin }}</strong>
+              <b>{{ pin.signal }}</b>
+            </div>
+          </div>
+          <p class="pinout-visual-caption">Numbering runs from the marked pin 1 end toward pin 16.</p>
+        </div>
+
+        <div class="breakout-diagram" *ngIf="deviceType === 'hc-sr04' || deviceType === 'ina260'">
+          <div class="breakout-board">
+            <div class="ultrasonic-eyes" *ngIf="deviceType === 'hc-sr04'" aria-hidden="true">
+              <span></span><span></span>
+            </div>
+            <strong>{{ deviceType === 'hc-sr04' ? 'HC-SR04 MODULE' : 'INA260 BREAKOUT' }}</strong>
+            <div class="breakout-terminals">
+              <div class="breakout-terminal" *ngFor="let pin of visualSignals">
+                <span class="terminal-stem" aria-hidden="true"></span>
+                <b>{{ pin.physicalPin }}</b>
+                <small>{{ pin.signal }}</small>
+              </div>
+            </div>
+          </div>
+          <p class="pinout-visual-caption">
+            These are connector labels, not universal pin numbers. Connector order varies; follow
+            the silkscreen on the exact board.
+          </p>
+        </div>
+
+        <div class="board-gpio-diagram" *ngIf="deviceType === 'board'">
+          <div class="host-board-card">
+            <strong>HOST BOARD GPIO</strong>
+            <div class="host-channel" *ngFor="let pin of configuredPins">
+              <b>{{ pin.pin }}</b>
+              <span>{{ pin.id }}</span>
+              <small>{{ pin.settings['mode'] || 'Mode not configured' }}</small>
+            </div>
+            <p *ngIf="!configuredPins.length">No GPIO channels configured.</p>
+          </div>
+          <p class="pinout-visual-caption">
+            board.Dn names depend on the host. Use the host-board header map to locate each configured pin.
+          </p>
+        </div>
+      </section>
+
+      <div class="peripheral-pinout-groups">
+        <section class="peripheral-pinout-group" *ngFor="let group of info.groups"
+                 [class.configured-interface]="isConfiguredConnection(group.connection)">
+          <h3>
+            {{ group.title }}
+            <span *ngIf="isConfiguredConnection(group.connection)">Configured</span>
+          </h3>
+          <div class="peripheral-pinout-table-wrap">
+            <table>
+              <thead>
+                <tr><th>Physical pin / label</th><th>Signal</th><th>Kestro setting / connection</th></tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let signal of group.signals">
+                  <td>{{ signal.physicalPin }}</td>
+                  <td>{{ signal.signal }}</td>
+                  <td>{{ connectionFor(signal) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <section class="peripheral-pinout-configured" *ngIf="configuredPins.length">
+        <h3>Configured GPIO channels</h3>
+        <div class="peripheral-pinout-table-wrap">
+          <table>
+            <thead>
+              <tr><th>Expander / board pin</th><th>Signal</th><th>Mode</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let pin of configuredPins">
+                <td>{{ pin.pin }}</td>
+                <td>{{ pin.id }}</td>
+                <td>{{ pin.settings['mode'] || 'Not configured' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="peripheral-pinout-note" *ngFor="let note of info.notes">{{ note }}</p>
+      <button type="button" class="peripheral-pinout-board-link"
+              (click)="showHostPinout.emit()">
+        View detected host-board header pinout
+      </button>
+    </ng-container>
+  </section>
+</div>
