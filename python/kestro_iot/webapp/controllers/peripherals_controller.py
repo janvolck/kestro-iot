@@ -82,6 +82,7 @@ def peripherals_summary() -> Response:
         gpio=service.gpio().configured_devices(),
         sensors=service.sensors().configured_devices(),
         displays=service.displays().configured_devices(),
+        hardware_permission_errors=service.hardware_permission_errors(),
     )
 
 

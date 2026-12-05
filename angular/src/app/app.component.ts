@@ -210,6 +210,7 @@ interface PeripheralSummary {
   gpio: string[];
   sensors: string[];
   displays: string[];
+  hardware_permission_errors?: string[];
 }
 
 interface GpioPin {
@@ -286,6 +287,7 @@ export class AppComponent implements OnInit, OnDestroy {
   showPinoutDialog = false;
   pinoutProfileId: PinoutProfileId | null = null;
   peripheralError = false;
+  hardwarePermissionErrors: string[] = [];
   gpioError = false;
   sensorError = false;
   networkError = false;
@@ -396,6 +398,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.lastChecked = new Date();
 
         this.peripheralError = summary === null;
+        this.hardwarePermissionErrors = summary?.hardware_permission_errors ?? [];
         if (summary) {
           this.peripheralModules = this.peripheralModules.map((module) => ({
             ...module,

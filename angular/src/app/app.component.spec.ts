@@ -146,6 +146,43 @@ describe('AppComponent', () => {
     fixture.destroy();
   }));
 
+  it('keeps the dashboard available and explains hardware permission recovery', fakeAsync(() => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/network/session')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    tick();
+
+    httpMock.expectOne('/api/kestro/status').flush({
+      version: '1.0',
+      status: 'Running'
+    });
+    httpMock.expectOne('/api/kestro/peripherals/summary').flush({
+      gpio: [],
+      sensors: [],
+      displays: [],
+      hardware_permission_errors: ['GPIO', 'Sensors']
+    });
+    httpMock.expectOne('/api/kestro/peripherals/gpios').flush({
+      inputs: [],
+      outputs: [],
+      pulses: []
+    });
+    httpMock.expectOne('/api/kestro/peripherals/sensors').flush({});
+    httpMock.expectOne('/api/kestro/network/status').flush([]);
+
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.health-card strong')?.textContent).toContain('Online');
+    expect(compiled.querySelector('.hardware-permission-alert')?.textContent)
+      .toContain('Permission was denied');
+    expect(compiled.querySelector('.hardware-permission-alert')?.textContent)
+      .toContain('./11_setup_target.sh');
+    expect(compiled.querySelector('.hardware-permission-alert')?.textContent)
+      .toContain('udev');
+    fixture.destroy();
+  }));
+
   it('opens the autodetected ODROID-C4 pinout and lists its 40 header pins', fakeAsync(() => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();

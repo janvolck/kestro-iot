@@ -81,7 +81,7 @@ ensure_user_group() {
   esac
 }
 
-for group in gpio kestro; do
+for group in gpio i2c kestro; do
   ensure_group "$group" || exit 1
 done
 
@@ -92,7 +92,7 @@ done
 sudo install -D -m 0644 "$script_dir/udev/kestro.rules" \
   /etc/udev/rules.d/99-kestro.rules || exit 1
 sudo udevadm control --reload-rules || exit 1
-for subsystem in meson-gpiomem gpio spidev; do
+for subsystem in meson-gpiomem gpio spidev i2c-dev; do
   sudo udevadm trigger --subsystem-match="$subsystem" || exit 1
 done
 sudo udevadm settle || exit 1

@@ -27,6 +27,7 @@ class PeripheralService:
 
         self._display_properties: dict[str, str] = {}
         self._tasks = []
+        self._hardware_permission_errors: set[str] = set()
         self._sensor_status_changed_observers: list[SensorStatusChangedSubscriber] = []
         self._gpio_status_changed_observers: list[GpioStatusChangedSubscriber] = []
         self._pin_state_changed_observers: list[GpioPinStateChangedSubscriber] = []
@@ -50,9 +51,29 @@ class PeripheralService:
 
         config = ConfigParser()
         config.read(config_path)
-        self._displays.load_config(config)
-        self._gpio.load_config(config)
-        self._sensors.load_config(config)
+        for label, manager in (
+            ("Displays", self._displays),
+            ("GPIO", self._gpio),
+            ("Sensors", self._sensors),
+        ):
+            try:
+                manager.load_config(config)
+            except PermissionError as error:
+                self._record_hardware_permission_error(label, error)
+
+    def hardware_permission_errors(self) -> list[str]:
+        return sorted(self._hardware_permission_errors)
+
+    def _record_hardware_permission_error(
+        self, subsystem: str, error: PermissionError
+    ) -> None:
+        self._hardware_permission_errors.add(subsystem)
+        self.__log.error(
+            "Permission denied while accessing %s hardware: %s",
+            subsystem,
+            error,
+            exc_info=True,
+        )
 
     def subscribe_to_sensor_status_changed(
         self, observer: SensorStatusChangedSubscriber
@@ -164,6 +185,8 @@ class PeripheralService:
             try:
                 await self._gpio.refresh()
 
+            except PermissionError as e:
+                self._record_hardware_permission_error("GPIO", e)
             except RuntimeError as e:
                 self.__log.error("PeripheralService failed to refresh GPIOs:" + str(e))
                 pass
@@ -178,6 +201,8 @@ class PeripheralService:
             try:
                 await self._sensors.refresh()
 
+            except PermissionError as e:
+                self._record_hardware_permission_error("Sensors", e)
             except RuntimeError as e:
                 self.__log.error(
                     "PeripheralService failed to refresh sensors:" + str(e)
@@ -196,6 +221,8 @@ class PeripheralService:
             try:
                 await self._displays.refresh(self._display_properties)
 
+            except PermissionError as e:
+                self._record_hardware_permission_error("Displays", e)
             except RuntimeError as e:
                 self.__log.error(
                     "PeripheralService failed to refresh displays:" + str(e)

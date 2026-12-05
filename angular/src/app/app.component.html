@@ -188,6 +188,20 @@
       </div>
     </section>
 
+    <section class="hardware-permission-alert" *ngIf="hardwarePermissionErrors.length"
+             role="alert" aria-labelledby="hardware-permission-title">
+      <h2 id="hardware-permission-title">Hardware access problem</h2>
+      <p>
+        Permission was denied while accessing {{ hardwarePermissionErrors.join(', ') }}.
+        The dashboard is still available, but affected hardware may not work.
+      </p>
+      <p>
+        On the target, run <code>./11_setup_target.sh</code> from the repository to apply
+        the GPIO and I²C udev rules and group permissions. The setup restarts the
+        <code>kestro-iot</code> service so the group changes take effect.
+      </p>
+    </section>
+
     <section class="section logs-section" id="application-logs" aria-labelledby="logs-title"
              *ngIf="showLogs && networkAdminAuthorized">
       <div class="section-heading">

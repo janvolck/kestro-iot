@@ -50,6 +50,13 @@ the file does not exist, the configuration UI can create it. Peripheral
 configuration routes are available only in the authenticated system-user
 session.
 
+If the dashboard reports a GPIO or I²C permission error, run
+`./11_setup_target.sh` on the target from the repository. This installs the
+GPIO and I²C udev rules, reloads them, and adds the service user to the required
+groups. The setup script restarts `kestro-iot.service` so the new group
+membership takes effect. The dashboard remains available while
+peripheral hardware access is unavailable and displays this recovery guidance.
+
 ## Hardware overview and pinout
 
 On Linux boards with a device-tree model, the System Overview displays the value
