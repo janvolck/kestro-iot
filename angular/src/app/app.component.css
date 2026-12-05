@@ -104,6 +104,13 @@ h1 { margin-bottom: 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04
 .device-driver { color: var(--accent-text); font-size: 10px; font-weight: 700; }
 .device-summary-details { display: flex; flex-wrap: wrap; gap: 5px 12px; color: var(--text-muted); line-height: 1.5; }
 .device-summary-details span { overflow-wrap: anywhere; white-space: pre-wrap; }
+.device-live-status { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid var(--divider); }
+.device-live-status .device-summary-details { gap: 5px 12px; }
+.device-live-status strong { color: var(--text-primary); font-weight: 650; }
+.device-live-status .empty-state, .device-live-unavailable { margin: 0; font-size: 10px; }
+.device-live-unavailable { color: var(--danger); }
+.display-preview-label { color: var(--text-muted); font-size: 9px; font-weight: 650; }
+.display-preview { max-height: 90px; overflow: auto; margin: 0; padding: 7px; border-radius: 5px; background: var(--surface); color: var(--text-primary); font: 10px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
 .hardware-permission-alert { margin-top: 20px; padding: 18px 22px; border: 1px solid var(--danger-border); border-left: 4px solid var(--danger); border-radius: 10px; background: var(--danger-background); color: var(--text-primary); }
 .hardware-permission-alert h2 { margin: 0; color: var(--danger); font-size: 15px; }
 .hardware-permission-alert p { margin: 9px 0 0; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }

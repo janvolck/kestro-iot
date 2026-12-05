@@ -75,6 +75,12 @@ def sensors_status() -> Response:
     return jsonify(service.sensors().status())
 
 
+@api.route("/displays")
+def displays_status() -> Response:
+    service = _get_peripheral_service()
+    return jsonify(service.displays().status())
+
+
 @api.route("/summary")
 def peripherals_summary() -> Response:
     service = _get_peripheral_service()

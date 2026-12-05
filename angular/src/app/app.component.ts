@@ -224,6 +224,17 @@ interface PeripheralDeviceSummary {
   }[];
 }
 
+interface PeripheralLiveReading {
+  label: string;
+  value: string;
+}
+
+interface PeripheralDeviceView extends PeripheralDeviceSummary {
+  liveReadings: PeripheralLiveReading[];
+  resolvedText: string | null;
+  statusUnavailable: boolean;
+}
+
 interface PeripheralDetailsSummary {
   gpio: PeripheralDeviceSummary[];
   sensors: PeripheralDeviceSummary[];
@@ -251,7 +262,7 @@ interface PeripheralModule {
   name: string;
   description: string;
   devices: string[];
-  deviceDetails: PeripheralDeviceSummary[];
+  deviceDetails: PeripheralDeviceView[];
 }
 
 interface Reading {
@@ -390,6 +401,9 @@ export class AppComponent implements OnInit, OnDestroy {
             ).pipe(catchError(() => of(null))),
             gpio: this.http.get<GpioStatus>('/api/kestro/peripherals/gpios').pipe(catchError(() => of(null))),
             sensors: this.http.get<Record<string, unknown>>('/api/kestro/peripherals/sensors').pipe(catchError(() => of(null))),
+            displayStatus: this.http.get<Record<string, string | null>>(
+              '/api/kestro/peripherals/displays'
+            ).pipe(catchError(() => of(null))),
             networkStatus: this.http.get<NetworkConnectionStatus[]>(
               '/api/kestro/network/status'
             ).pipe(catchError(() => of(null))),
@@ -406,7 +420,16 @@ export class AppComponent implements OnInit, OnDestroy {
         )),
         takeUntil(this.destroyed)
       )
-      .subscribe(({ application, summary, details, gpio, sensors, networkStatus, network }) => {
+      .subscribe(({
+        application,
+        summary,
+        details,
+        gpio,
+        sensors,
+        displayStatus,
+        networkStatus,
+        network
+      }) => {
         this.applicationState = application ? 'online' : 'offline';
         if (application) {
           const reportedDeviceModel = application.device_model ?? null;
@@ -428,19 +451,17 @@ export class AppComponent implements OnInit, OnDestroy {
         this.peripheralError = summary === null;
         this.hardwarePermissionErrors = summary?.hardware_permission_errors ?? [];
         this.peripheralDetailsError = details === null;
-        if (summary) {
-          this.peripheralModules = this.peripheralModules.map((module) => ({
-            ...module,
-            devices: summary[module.id] ?? [],
-            deviceDetails: details?.[module.id] ?? []
-          }));
-        } else {
-          this.peripheralModules = this.peripheralModules.map((module) => ({
-            ...module,
-            devices: [],
-            deviceDetails: details?.[module.id] ?? []
-          }));
-        }
+        this.peripheralModules = this.peripheralModules.map((module) => ({
+          ...module,
+          devices: summary?.[module.id] ?? [],
+          deviceDetails: this.getPeripheralDeviceViews(
+            module.id,
+            details?.[module.id] ?? [],
+            gpio,
+            sensors,
+            displayStatus
+          )
+        }));
 
         this.gpioError = gpio === null;
         this.pinStatuses = gpio
@@ -690,6 +711,123 @@ export class AppComponent implements OnInit, OnDestroy {
     }
 
     return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  }
+
+  private getPeripheralDeviceViews(
+    moduleId: PeripheralModule['id'],
+    devices: PeripheralDeviceSummary[],
+    gpio: GpioStatus | null,
+    sensors: Record<string, unknown> | null,
+    displayStatus: Record<string, string | null> | null
+  ): PeripheralDeviceView[] {
+    return devices.map((device) => {
+      if (moduleId === 'gpio') {
+        return {
+          ...device,
+          liveReadings: this.gpioLiveReadings(device, gpio),
+          resolvedText: null,
+          statusUnavailable: gpio === null
+        };
+      }
+
+      if (moduleId === 'sensors') {
+        return {
+          ...device,
+          liveReadings: this.sensorLiveReadings(device, sensors),
+          resolvedText: null,
+          statusUnavailable: sensors === null
+        };
+      }
+
+      const hasDisplayStatus = displayStatus !== null
+        && Object.prototype.hasOwnProperty.call(displayStatus, device.id);
+      return {
+        ...device,
+        liveReadings: [],
+        resolvedText: hasDisplayStatus ? displayStatus[device.id] : null,
+        statusUnavailable: !hasDisplayStatus
+      };
+    });
+  }
+
+  private gpioLiveReadings(
+    device: PeripheralDeviceSummary,
+    gpio: GpioStatus | null
+  ): PeripheralLiveReading[] {
+    if (gpio === null) {
+      return [];
+    }
+
+    const livePins = [
+      ...gpio.inputs.map((pin) => ({ ...pin, kind: 'Input' })),
+      ...gpio.outputs.map((pin) => ({ ...pin, kind: 'Output' })),
+      ...gpio.pulses.map((pin) => ({ ...pin, kind: 'Pulse' }))
+    ];
+
+    return (device.pins ?? []).map((configuredPin) => {
+      const livePin = livePins.find((pin) => pin.pin === configuredPin.id);
+      const mode = configuredPin.settings['mode'];
+      const kind = livePin?.kind ?? (mode ? this.capitalize(mode) : 'I/O');
+      return {
+        label: `${configuredPin.id} · ${kind}`,
+        value: livePin
+          ? this.formatGpioValue(livePin.value, kind)
+          : 'Waiting for status…'
+      };
+    });
+  }
+
+  private formatGpioValue(value: unknown, kind: string): string {
+    if (kind === 'Input' || kind === 'Output') {
+      if (value === true) {
+        return 'High';
+      }
+      if (value === false) {
+        return 'Low';
+      }
+    }
+    return this.formatValue(value);
+  }
+
+  private sensorLiveReadings(
+    device: PeripheralDeviceSummary,
+    sensors: Record<string, unknown> | null
+  ): PeripheralLiveReading[] {
+    if (sensors === null) {
+      return [];
+    }
+
+    const prefix = `${device.id}.`;
+    return Object.entries(sensors)
+      .filter(([name]) => name.startsWith(prefix))
+      .map(([name, value]) => {
+        const metric = name.slice(prefix.length);
+        const measurement = this.formatMeasurement(value);
+        const units: Record<string, string> = {
+          humidity: '%',
+          temperature: ' °C',
+          voltage: ' V',
+          current: ' A',
+          distance: ' cm'
+        };
+        return {
+          label: this.capitalize(metric),
+          value: value === null || value === undefined
+            ? 'Waiting for reading…'
+            : `${measurement}${units[metric] ?? ''}`
+        };
+      });
+  }
+
+  private formatMeasurement(value: unknown): string {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return String(Number(value.toFixed(2)));
+    }
+    return this.formatValue(value);
+  }
+
+  private capitalize(value: string): string {
+    return value.charAt(0).toUpperCase() + value.slice(1);
   }
 
   moduleDeviceCount(module: PeripheralModule): number {

@@ -272,6 +272,27 @@
                     {{ pin.pin }} → {{ pin.id }}<ng-container *ngIf="pin.settings['mode']"> · {{ pin.settings['mode'] }}</ng-container>
                   </span>
                 </div>
+                <div class="device-live-status" *ngIf="!peripheralDetailsError">
+                  <p class="device-live-unavailable" *ngIf="device.statusUnavailable">
+                    Live status unavailable.
+                  </p>
+                  <span class="display-preview-label"
+                        *ngIf="module.id === 'displays' && !device.statusUnavailable">
+                    Resolved display text
+                  </span>
+                  <pre class="display-preview"
+                       *ngIf="module.id === 'displays' && !device.statusUnavailable">{{ device.resolvedText === null ? 'Waiting for display update…' : device.resolvedText }}</pre>
+                  <div class="device-summary-details"
+                       *ngIf="module.id !== 'displays' && !device.statusUnavailable && device.liveReadings.length">
+                    <span *ngFor="let reading of device.liveReadings">
+                      {{ reading.label }}: <strong>{{ reading.value }}</strong>
+                    </span>
+                  </div>
+                  <p class="empty-state"
+                     *ngIf="module.id !== 'displays' && !device.statusUnavailable && !device.liveReadings.length">
+                    No live values reported yet.
+                  </p>
+                </div>
               </li>
             </ng-container>
             <ng-template #basicDeviceList>

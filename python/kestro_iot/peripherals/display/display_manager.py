@@ -1,5 +1,6 @@
 from .base_display import BaseDisplay
 from configparser import ConfigParser
+from typing import Optional
 
 
 class DisplayManager:
@@ -35,6 +36,12 @@ class DisplayManager:
 
     def configured_devices(self) -> list[str]:
         return list(self._devices)
+
+    def status(self) -> dict[str, Optional[str]]:
+        return {
+            device_id: device.status()
+            for device_id, device in self._devices.items()
+        }
 
     def remove(self, id: str):
         self._devices.pop(id)

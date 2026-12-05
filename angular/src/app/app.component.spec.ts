@@ -97,12 +97,23 @@ describe('AppComponent', () => {
     });
     httpMock.expectOne('/api/kestro/peripherals/summary').flush({
       gpio: ['board'],
-      sensors: ['room'],
+      sensors: ['room', 'power'],
       displays: ['oled']
     });
     httpMock.expectOne('/api/kestro/configuration/peripherals/summary').flush({
-      gpio: [{ id: 'board', type: 'board', settings: {}, pins: [] }],
-      sensors: [{ id: 'room', type: 'ina260', settings: { address: '64' } }],
+      gpio: [{
+        id: 'board',
+        type: 'board',
+        settings: {},
+        pins: [
+          { pin: 'GPIO17', id: 'button', settings: { mode: 'input' } },
+          { pin: 'GPIO18', id: 'relay', settings: { mode: 'output' } }
+        ]
+      }],
+      sensors: [
+        { id: 'room', type: 'dht22', settings: { pin: 'D4' } },
+        { id: 'power', type: 'ina260', settings: { address: '64' } }
+      ],
       displays: [{
         id: 'oled',
         type: 'ssd1306',
@@ -117,10 +128,17 @@ describe('AppComponent', () => {
     });
     httpMock.expectOne('/api/kestro/peripherals/gpios').flush({
       inputs: [{ pin: 'button', value: true }],
-      outputs: [],
+      outputs: [{ pin: 'relay', value: false }],
       pulses: []
     });
-    httpMock.expectOne('/api/kestro/peripherals/sensors').flush({ 'room.temperature': 21.5 });
+    httpMock.expectOne('/api/kestro/peripherals/sensors').flush({
+      'room.temperature': 21.5,
+      'room.humidity': 50,
+      'power.voltage': 5,
+      'power.current': 0.2
+    });
+    httpMock.expectOne('/api/kestro/peripherals/displays')
+      .flush({ oled: 'Kestro 192.168.1.20' });
     httpMock.expectOne('/api/kestro/network/status').flush([
       {
         id: 'Home WiFi',
@@ -146,10 +164,18 @@ describe('AppComponent', () => {
     expect(compiled.textContent).toContain('room.temperature');
     expect(compiled.textContent).toContain('21.5');
     expect(compiled.textContent).toContain('button');
+    expect(compiled.textContent).toContain('button · Input: High');
+    expect(compiled.textContent).toContain('relay · Output: Low');
+    expect(compiled.textContent).toContain('Temperature: 21.5 °C');
+    expect(compiled.textContent).toContain('Humidity: 50%');
+    expect(compiled.textContent).toContain('Voltage: 5 V');
+    expect(compiled.textContent).toContain('Current: 0.2 A');
     expect(compiled.textContent).toContain('ssd1306');
     expect(compiled.textContent).toContain('I²C address: 0x3C');
     expect(compiled.textContent).toContain('Resolution: 128 × 64 px');
     expect(compiled.textContent).toContain('Text template: {{ local_address }}');
+    expect(compiled.querySelector('.display-preview')?.textContent?.trim())
+      .toBe('Kestro 192.168.1.20');
     expect(compiled.querySelector('.network-section')).not.toBeNull();
     expect(compiled.textContent).toContain('Home WiFi');
     expect(compiled.textContent).toContain('Active');
@@ -193,6 +219,7 @@ describe('AppComponent', () => {
       pulses: []
     });
     httpMock.expectOne('/api/kestro/peripherals/sensors').flush({});
+    httpMock.expectOne('/api/kestro/peripherals/displays').flush({});
     httpMock.expectOne('/api/kestro/network/status').flush([]);
 
     fixture.detectChanges();
@@ -235,6 +262,7 @@ describe('AppComponent', () => {
       pulses: []
     });
     httpMock.expectOne('/api/kestro/peripherals/sensors').flush({});
+    httpMock.expectOne('/api/kestro/peripherals/displays').flush({});
     httpMock.expectOne('/api/kestro/network/status').flush([]);
 
     fixture.detectChanges();
@@ -285,6 +313,7 @@ describe('AppComponent', () => {
       pulses: []
     });
     httpMock.expectOne('/api/kestro/peripherals/sensors').flush({});
+    httpMock.expectOne('/api/kestro/peripherals/displays').flush({});
     httpMock.expectOne('/api/kestro/network/status').flush([]);
 
     expect(fixture.componentInstance.pinoutProfileId).toBe('asus-tinker-board-rk3288');
@@ -323,6 +352,7 @@ describe('AppComponent', () => {
       pulses: []
     });
     httpMock.expectOne('/api/kestro/peripherals/sensors').flush({});
+    httpMock.expectOne('/api/kestro/peripherals/displays').flush({});
     httpMock.expectOne('/api/kestro/network/status').flush([]);
     httpMock.expectOne('/api/kestro/network').flush([]);
 
