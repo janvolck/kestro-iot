@@ -38,6 +38,16 @@ interface SettingField {
 export class ConfigurationPanelComponent implements OnInit {
   @Output() readonly sessionExpired = new EventEmitter<void>();
 
+  private readonly settingFieldsCache = new WeakMap<
+    PeripheralDeviceConfiguration,
+    {
+      categoryId: ConfigurationCategoryId;
+      type: string;
+      connection: string | number | undefined;
+      fields: SettingField[];
+    }
+  >();
+
   loading = true;
   saving = false;
   message = '';
@@ -121,6 +131,34 @@ export class ConfigurationPanelComponent implements OnInit {
   }
 
   fieldsFor(category: ConfigurationCategory, device: PeripheralDeviceConfiguration): SettingField[] {
+    const connection = device.settings['connection'];
+    const cached = this.settingFieldsCache.get(device);
+    if (
+      cached?.categoryId === category.id &&
+      cached.type === device.type &&
+      cached.connection === connection
+    ) {
+      return cached.fields;
+    }
+
+    const fields = this.createFieldsFor(category, device);
+    this.settingFieldsCache.set(device, {
+      categoryId: category.id,
+      type: device.type,
+      connection,
+      fields
+    });
+    return fields;
+  }
+
+  trackByFieldName(_index: number, field: SettingField): string {
+    return field.name;
+  }
+
+  private createFieldsFor(
+    category: ConfigurationCategory,
+    device: PeripheralDeviceConfiguration
+  ): SettingField[] {
     if (category.id === 'gpio') {
       return device.type === 'mcp23017'
         ? [{ name: 'address', label: 'I²C address (for example 0x20)' }]

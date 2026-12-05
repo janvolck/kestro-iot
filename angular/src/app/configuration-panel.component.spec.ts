@@ -56,4 +56,22 @@ describe('ConfigurationPanelComponent', () => {
     expect(fixture.componentInstance.message).toContain('Restart Kestro');
     fixture.destroy();
   });
+
+  it('reuses display fields until the connection changes', () => {
+    const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    const component = fixture.componentInstance;
+    const displays = component.categories[2];
+    component.addDevice(displays);
+    const device = displays.devices[0];
+
+    const i2cFields = component.fieldsFor(displays, device);
+    expect(component.fieldsFor(displays, device)).toBe(i2cFields);
+
+    device.settings['connection'] = 'spi';
+    const spiFields = component.fieldsFor(displays, device);
+    expect(spiFields).not.toBe(i2cFields);
+    expect(spiFields.map((field) => field.name)).toContain('pin_cs');
+    expect(component.fieldsFor(displays, device)).toBe(spiFields);
+    fixture.destroy();
+  });
 });

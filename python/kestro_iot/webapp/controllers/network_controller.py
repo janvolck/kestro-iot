@@ -120,6 +120,17 @@ def network_admin_auth() -> Response:
     return Response(status=204)
 
 
+@api.route("/network/session")
+def network_admin_session() -> Response:
+    auth_error = require_service_user_session()
+    if auth_error is not None:
+        response = auth_error
+    else:
+        response = Response(status=204)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @api.route("/network/logout", methods=["POST"])
 def network_admin_logout() -> Response:
     session.clear()

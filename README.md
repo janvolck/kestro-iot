@@ -29,8 +29,8 @@ password. After login, the account menu provides restart and logout actions,
 and network configuration, application logs, and other administrative controls
 are enabled. The service remains unprivileged; PolicyKit grants it only the
 NetworkManager system-connection modification action. Passwordless sudo is not
-accepted for dashboard login. The signed login session expires after 30
-minutes.
+accepted for dashboard login. An HTTP-only signed session cookie keeps the
+dashboard login across page reloads and expires after 30 minutes.
 
 The login sends the system password to the service. It is not encrypted over
 HTTP, so use a trusted network or place the service behind HTTPS or a VPN.
@@ -49,3 +49,14 @@ and grants that user write access to an existing `/etc/kestro/kestro.ini`. If
 the file does not exist, the configuration UI can create it. Peripheral
 configuration routes are available only in the authenticated system-user
 session.
+
+## Hardware overview and pinout
+
+On Linux boards with a device-tree model, the System Overview displays the value
+from `/proc/device-tree/model`. The header pinout dialog offers profiles for
+ODROID-C4, ASUS Tinker Board / Tinker Board S (RK3288), the original 26-pin
+Raspberry Pi 1 Model A/B, and the 40-pin Raspberry Pi 1 A+/B+ and Pi 2-5
+headers. The ODROID-C4 profile uses its Linux GPIO line names; pins without a
+mapping in that device-tree source are marked as unmapped. GPIO pins use 3.3V
+logic and are not 5V tolerant. Verify the specific board documentation before
+connecting hardware.

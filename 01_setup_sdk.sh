@@ -9,16 +9,15 @@ git config --global user.email "janvolck@gmail.com"
 git config --global user.name "Jan Volckaert"
 
 # Python environment
-if [ ! -e venv ]; then
+if [ ! -x venv/bin/python ]; then
   python3 -m venv venv
 fi
 
-. venv/bin/activate
-
-pip3 install --upgrade pip setuptools
-pip3 install pigpio
-pip3 install Pillow netifaces
-pip3 install flask flask-jsonpify flask-sqlalchemy flask-restful
+venv/bin/python -m ensurepip --upgrade
+venv/bin/python -m pip install --upgrade pip setuptools
+venv/bin/python -m pip install pigpio
+venv/bin/python -m pip install Pillow netifaces
+venv/bin/python -m pip install flask flask-jsonpify flask-sqlalchemy flask-restful
 
 # Node.js environment
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash

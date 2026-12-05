@@ -72,6 +72,90 @@
     </section>
   </div>
 
+  <div class="dialog-backdrop" *ngIf="showPinoutDialog"
+       (click)="closePinoutDialog()" (keydown.escape)="closePinoutDialog()">
+    <section class="pinout-dialog" role="dialog" aria-modal="true"
+             aria-labelledby="pinout-title" (click)="$event.stopPropagation()">
+      <div class="pinout-dialog-heading">
+        <div>
+          <p class="eyebrow">HARDWARE REFERENCE</p>
+          <h2 id="pinout-title">Header pinout</h2>
+        </div>
+        <button class="dialog-close" type="button" aria-label="Close pinout"
+                (click)="closePinoutDialog()">×</button>
+      </div>
+      <label class="pinout-profile">
+        Board profile
+        <select [ngModel]="pinoutProfileId"
+                (ngModelChange)="selectPinoutProfile($event)"
+                name="pinoutProfile">
+          <option [ngValue]="null">Select a board profile</option>
+          <option *ngFor="let profile of pinoutProfiles" [ngValue]="profile.id">
+            {{ profile.label }}
+          </option>
+        </select>
+      </label>
+      <p class="pinout-description" *ngIf="!pinoutProfileId">
+        The detected board is not recognized. Choose a profile to view its 26- or 40-pin header.
+      </p>
+      <div class="pinout-map pinout-odroid-map"
+           *ngIf="pinoutProfileId === 'odroid-c4'; else standardPinout">
+        <div class="pinout-odroid-headings" aria-hidden="true">
+          <span>Default Pin State</span>
+          <span>GPIO &amp; Export No</span>
+          <span>Net Name</span>
+          <span>Pin Number</span>
+          <span>Pin Number</span>
+          <span>Net Name</span>
+          <span>GPIO &amp; Export No</span>
+          <span>Default Pin State</span>
+        </div>
+        <div class="pinout-odroid-row" *ngFor="let row of pinoutRows">
+          <span class="pinout-odroid-cell">{{ row.left.defaultState }}</span>
+          <span class="pinout-odroid-cell">{{ row.left.gpioExportNo }}</span>
+          <span class="pinout-odroid-cell" [ngClass]="'pin-' + row.left.kind">
+            {{ row.left.netName }}
+          </span>
+          <span class="pinout-number">{{ row.left.number }}</span>
+          <span class="pinout-number">{{ row.right.number }}</span>
+          <span class="pinout-odroid-cell" [ngClass]="'pin-' + row.right.kind">
+            {{ row.right.netName }}
+          </span>
+          <span class="pinout-odroid-cell">{{ row.right.gpioExportNo }}</span>
+          <span class="pinout-odroid-cell">{{ row.right.defaultState }}</span>
+        </div>
+      </div>
+      <ng-template #standardPinout>
+        <div class="pinout-map" *ngIf="pinoutProfileId">
+          <div class="pinout-column-headings" aria-hidden="true">
+            <span>Pin</span><span>Signal / function</span>
+            <span>Signal / function</span><span>Pin</span>
+          </div>
+          <div class="pinout-row" *ngFor="let row of pinoutRows">
+            <span class="pinout-number">{{ row.left.number }}</span>
+            <span class="pinout-signal" [ngClass]="'pin-' + row.left.kind">{{ row.left.label }}</span>
+            <span class="pinout-signal" [ngClass]="'pin-' + row.right.kind">{{ row.right.label }}</span>
+            <span class="pinout-number">{{ row.right.number }}</span>
+          </div>
+        </div>
+      </ng-template>
+      <p class="pinout-note">
+        GPIO signals are 3.3V and are not 5V tolerant. Peripheral alternate functions can depend
+        on the board model and enabled overlays; verify the board documentation before wiring.
+      </p>
+      <p class="pinout-sources">
+        References:
+        <a href="https://pinout.xyz/" target="_blank" rel="noopener">Raspberry Pi pinout</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/truenas/os/blob/54a090f952b13bbda21f911385adcccc927baa6c/sys/contrib/device-tree/src/arm64/amlogic/meson-sm1-odroid-c4.dts"
+           target="_blank" rel="noopener">ODROID-C4 Linux GPIO mapping</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/TinkerBoard/gpio_lib_c/blob/57d4c4be7157414bed397a5cf655299bb74b2535/README.md"
+           target="_blank" rel="noopener">ASUS Tinker Board pin map</a>
+      </p>
+    </section>
+  </div>
+
   <main>
     <section class="overview" aria-labelledby="overview-title">
       <div>
@@ -79,16 +163,27 @@
         <h1 id="overview-title">Your devices at a glance.</h1>
         <p class="intro">Application health and configured peripheral modules.</p>
       </div>
-      <div class="health-card" [class.healthy]="applicationState === 'online'" [class.unhealthy]="applicationState === 'offline'">
-        <span class="health-icon" aria-hidden="true">{{ applicationState === 'online' ? '✓' : applicationState === 'offline' ? '!' : '…' }}</span>
-        <div>
-          <span class="health-caption">Kestro application</span>
-          <strong>{{ applicationState === 'online' ? 'Online' : applicationState === 'offline' ? 'Offline' : 'Checking' }}</strong>
-          <span class="health-detail" *ngIf="applicationState === 'online'">
-            {{ applicationStatus }}<ng-container *ngIf="applicationVersion"> · v{{ applicationVersion }}</ng-container>
-          </span>
-          <span class="health-detail" *ngIf="applicationState === 'offline'">The status API could not be reached.</span>
-          <span class="health-detail" *ngIf="applicationState === 'checking'">Connecting to the local status API…</span>
+      <div class="overview-status-cards">
+        <div class="health-card" [class.healthy]="applicationState === 'online'" [class.unhealthy]="applicationState === 'offline'">
+          <span class="health-icon" aria-hidden="true">{{ applicationState === 'online' ? '✓' : applicationState === 'offline' ? '!' : '…' }}</span>
+          <div>
+            <span class="health-caption">Kestro application</span>
+            <strong>{{ applicationState === 'online' ? 'Online' : applicationState === 'offline' ? 'Offline' : 'Checking' }}</strong>
+            <span class="health-detail" *ngIf="applicationState === 'online'">
+              {{ applicationStatus }}<ng-container *ngIf="applicationVersion"> · v{{ applicationVersion }}</ng-container>
+            </span>
+            <span class="health-detail" *ngIf="applicationState === 'offline'">The status API could not be reached.</span>
+            <span class="health-detail" *ngIf="applicationState === 'checking'">Connecting to the local status API…</span>
+          </div>
+        </div>
+        <div class="device-card">
+          <div>
+            <span class="health-caption">Hardware platform</span>
+            <strong class="device-model">{{ deviceModel || 'Unknown device' }}</strong>
+            <button type="button" class="pinout-link" (click)="openPinoutDialog()">
+              View header pinout
+            </button>
+          </div>
         </div>
       </div>
     </section>

@@ -89,6 +89,14 @@ for group in gpio i2c kestro; do
   ensure_user_group "$group" || exit 1
 done
 
+sudo install -D -m 0644 "$script_dir/udev/kestro.rules" \
+  /etc/udev/rules.d/99-kestro.rules || exit 1
+sudo udevadm control --reload-rules || exit 1
+for subsystem in meson-gpiomem gpio spidev; do
+  sudo udevadm trigger --subsystem-match="$subsystem" || exit 1
+done
+sudo udevadm settle || exit 1
+
 sudo install -d -o "$target_user" -g "$(id -gn "$target_user")" -m 0750 /etc/kestro
 if [[ -f /etc/kestro/kestro.ini ]]; then
   sudo chown "$target_user:$(id -gn "$target_user")" /etc/kestro/kestro.ini

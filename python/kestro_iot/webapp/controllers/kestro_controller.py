@@ -3,14 +3,32 @@ from flask import (
 )
 import os
 import threading
+from pathlib import Path
+from typing import Optional
 
 from ..admin_auth import require_service_user_session
 
 api = Blueprint('kestro', __name__, url_prefix='/api/kestro')
+DEVICE_TREE_MODEL_PATH = Path('/proc/device-tree/model')
+
+
+def read_device_model() -> Optional[str]:
+    try:
+        model = DEVICE_TREE_MODEL_PATH.read_text(encoding='utf-8')
+    except OSError:
+        return None
+
+    model = model.replace('\x00', '').strip()
+    return model or None
+
 
 @api.route('/status')
 def status():
-    return jsonify(version="1.0", status="Running")
+    return jsonify(
+        version="1.0",
+        status="Running",
+        device_model=read_device_model(),
+    )
 
 
 @api.route('/restart', methods=['POST'])

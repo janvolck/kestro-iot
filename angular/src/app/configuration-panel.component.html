@@ -55,7 +55,7 @@
         </div>
 
         <div class="configuration-fields">
-          <label *ngFor="let field of fieldsFor(category, device)">
+          <label *ngFor="let field of fieldsFor(category, device); trackBy: trackByFieldName">
             {{ field.label }}
             <select *ngIf="field.control === 'select'"
                     [(ngModel)]="device.settings[field.name]" [ngModelOptions]="{standalone: true}"

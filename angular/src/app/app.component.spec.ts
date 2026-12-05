@@ -40,7 +40,7 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
-  it('sends credentials once and opens the network tools after login', () => {
+  it('logs in and loads network tools with the account menu closed', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.componentInstance.networkAdminUsername = 'jan';
     fixture.componentInstance.networkAdminPassword = 'secret';
@@ -55,7 +55,7 @@ describe('AppComponent', () => {
     httpMock.expectOne('/api/kestro/network').flush([]);
     expect(fixture.componentInstance.networkAdminAuthorized).toBeTrue();
     expect(fixture.componentInstance.networkAdminPassword).toBe('');
-    expect(fixture.componentInstance.showUserMenu).toBeTrue();
+    expect(fixture.componentInstance.showUserMenu).toBeFalse();
     fixture.destroy();
   });
 
@@ -64,6 +64,8 @@ describe('AppComponent', () => {
     fixture.componentInstance.networkAdminAuthorized = true;
     fixture.componentInstance.showUserMenu = true;
     fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/network/session')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
 
     const compiled = fixture.nativeElement as HTMLElement;
     const toggle = compiled.querySelector<HTMLButtonElement>('.user-menu .logs-toggle');
@@ -83,9 +85,16 @@ describe('AppComponent', () => {
   it('shows application health, configured devices, and live readings', fakeAsync(() => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/network/session')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    expect(fixture.componentInstance.networkAdminAuthorized).toBeFalse();
     tick();
 
-    httpMock.expectOne('/api/kestro/status').flush({ version: '1.0', status: 'Running' });
+    httpMock.expectOne('/api/kestro/status').flush({
+      version: '1.0',
+      status: 'Running',
+      device_model: 'Hardkernel ODROID-C4'
+    });
     httpMock.expectOne('/api/kestro/peripherals/summary').flush({
       gpio: ['board'],
       sensors: ['room'],
@@ -117,6 +126,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.health-card strong')?.textContent).toContain('Online');
+    expect(compiled.querySelector('.device-model')?.textContent).toContain('Hardkernel ODROID-C4');
     expect(compiled.querySelector('.module-card h3')?.textContent).toContain('GPIO');
     expect(compiled.textContent).toContain('room.temperature');
     expect(compiled.textContent).toContain('21.5');
@@ -133,6 +143,115 @@ describe('AppComponent', () => {
     compiled.querySelector<HTMLButtonElement>('.account-button')?.click();
     fixture.detectChanges();
     expect(compiled.querySelector('[role="dialog"]')).not.toBeNull();
+    fixture.destroy();
+  }));
+
+  it('opens the autodetected ODROID-C4 pinout and lists its 40 header pins', fakeAsync(() => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/network/session')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    tick();
+
+    httpMock.expectOne('/api/kestro/status').flush({
+      version: '1.0',
+      status: 'Running',
+      device_model: 'Hardkernel ODROID-C4'
+    });
+    httpMock.expectOne('/api/kestro/peripherals/summary').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
+    });
+    httpMock.expectOne('/api/kestro/peripherals/gpios').flush({
+      inputs: [],
+      outputs: [],
+      pulses: []
+    });
+    httpMock.expectOne('/api/kestro/peripherals/sensors').flush({});
+    httpMock.expectOne('/api/kestro/network/status').flush([]);
+
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    compiled.querySelector<HTMLButtonElement>('.pinout-link')?.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('#pinout-title')?.textContent).toContain('Header pinout');
+    expect(fixture.componentInstance.pinoutProfileId).toBe('odroid-c4');
+    const odroidRows = compiled.querySelectorAll('.pinout-odroid-row');
+    expect(odroidRows.length).toBe(20);
+    expect(odroidRows[1].querySelectorAll('span')[1].textContent).toContain('GPIOX.17 (#493)');
+    expect(odroidRows[1].querySelectorAll('span')[2].textContent).toContain('I2C0_SDA');
+    expect(compiled.textContent).toContain('I2C1_SCL');
+    expect(compiled.textContent).toContain('SPI0_MOSI');
+    expect(compiled.textContent).toContain('PWM_A');
+    expect(odroidRows[18].querySelectorAll('span')[2].textContent).toContain('ADC.AIN2');
+    expect(odroidRows[19].querySelectorAll('span')[5].textContent).toContain('ADC.AIN0');
+    expect(compiled.textContent).toContain('I(P/D)');
+    fixture.destroy();
+  }));
+
+  it('selects the ASUS Tinker Board RK3288 profile from its detected model', fakeAsync(() => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/network/session')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    tick();
+
+    httpMock.expectOne('/api/kestro/status').flush({
+      version: '1.0',
+      status: 'Running',
+      device_model: 'Tinker-RK3288'
+    });
+    httpMock.expectOne('/api/kestro/peripherals/summary').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
+    });
+    httpMock.expectOne('/api/kestro/peripherals/gpios').flush({
+      inputs: [],
+      outputs: [],
+      pulses: []
+    });
+    httpMock.expectOne('/api/kestro/peripherals/sensors').flush({});
+    httpMock.expectOne('/api/kestro/network/status').flush([]);
+
+    expect(fixture.componentInstance.pinoutProfileId).toBe('asus-tinker-board-rk3288');
+    expect(fixture.componentInstance.pinoutRows.length).toBe(20);
+    expect(fixture.componentInstance.pinoutRows[1].left.label).toContain('SDA.1');
+    expect(fixture.componentInstance.pinoutRows[19].right.label).toContain('GPIO6A4');
+    fixture.destroy();
+  }));
+
+  it('restores an authenticated server session on page load', fakeAsync(() => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    httpMock.expectOne('/api/kestro/network/session').flush(null);
+    expect(fixture.componentInstance.networkAdminAuthorized).toBeTrue();
+    httpMock.expectOne('/api/kestro/network').flush([]);
+
+    tick();
+    httpMock.expectOne('/api/kestro/status').flush({
+      version: '1.0',
+      status: 'Running'
+    });
+    httpMock.expectOne('/api/kestro/peripherals/summary').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
+    });
+    httpMock.expectOne('/api/kestro/peripherals/gpios').flush({
+      inputs: [],
+      outputs: [],
+      pulses: []
+    });
+    httpMock.expectOne('/api/kestro/peripherals/sensors').flush({});
+    httpMock.expectOne('/api/kestro/network/status').flush([]);
+    httpMock.expectOne('/api/kestro/network').flush([]);
+
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.logs-raw-link')).not.toBeNull();
     fixture.destroy();
   }));
 });
