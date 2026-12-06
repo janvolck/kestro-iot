@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { BehaviorSubject, forkJoin, of, Subject, timer } from 'rxjs';
-import { catchError, distinctUntilChanged, filter, switchMap, takeUntil } from 'rxjs/operators';
+import { AfterViewChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { BehaviorSubject, forkJoin, Observable, of, Subject, timer } from 'rxjs';
+import { catchError, distinctUntilChanged, filter, map, switchMap, takeUntil } from 'rxjs/operators';
 import {
   PeripheralPinoutChannel,
   PeripheralPinoutHostPin
@@ -9,7 +9,6 @@ import {
 
 type RefreshInterval = 1 | 5 | 10 | 15 | 20 | 25 | 30;
 type ThemePreference = 'system' | 'light' | 'dark';
-type LogLevelFilter = 'ALL' | 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR';
 
 interface ApplicationStatus {
   version: string;
@@ -383,10 +382,14 @@ interface ApplicationLogEntry {
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.css']
 })
-export class AppComponent implements OnInit, OnDestroy {
+export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   private readonly destroyed = new Subject<void>();
   private readonly refreshInterval = new BehaviorSubject<RefreshInterval>(10);
   private systemThemeQuery: MediaQueryList | null = null;
+  private logRequestGeneration = 0;
+  private logScrollPending = false;
+
+  @ViewChild('logScrollContainer') private logScrollContainer?: ElementRef<HTMLDivElement>;
 
   refreshIntervalSeconds: RefreshInterval = 10;
   themePreference: ThemePreference = 'system';
@@ -422,9 +425,14 @@ export class AppComponent implements OnInit, OnDestroy {
   applicationRestartMessage = '';
   showLogs = false;
   logsUnavailable = false;
+  logsActionError = '';
   applicationLogs: ApplicationLogEntry[] = [];
-  logLevelFilter: LogLevelFilter = 'ALL';
-  logCategoryFilter = 'ALL';
+  readonly logLevels = ['DEBUG', 'INFO', 'WARNING', 'ERROR'];
+  selectedLogLevels: Record<string, boolean> = {};
+  selectedLogCategories: Record<string, boolean> = {};
+  activeLogFilter: 'level' | 'category' | null = null;
+  clearingLogs = false;
+  scrollLockEnabled = true;
   lastChecked: Date | null = null;
   readings: Reading[] = [];
   pinStatuses: PinStatus[] = [];
@@ -459,16 +467,14 @@ export class AppComponent implements OnInit, OnDestroy {
     timer(2_000, 3_000)
       .pipe(
         filter(() => this.showLogs),
-        switchMap(() => this.http.get<{ logs: ApplicationLogEntry[] }>('/api/kestro/peripherals/logs')
-          .pipe(catchError((error: HttpErrorResponse) => {
-            if (error.status === 401) {
-              this.expireNetworkAdminSession();
-            }
-            return of(null);
-          }))),
+        switchMap(() => this.fetchLogs()),
         takeUntil(this.destroyed)
       )
-      .subscribe((response) => this.updateLogs(response));
+      .subscribe(({ response, generation }) => {
+        if (generation === this.logRequestGeneration) {
+          this.updateLogs(response);
+        }
+      });
 
     this.refreshInterval
       .pipe(
@@ -578,6 +584,16 @@ export class AppComponent implements OnInit, OnDestroy {
     this.destroyed.complete();
   }
 
+  ngAfterViewChecked(): void {
+    if (!this.scrollLockEnabled || !this.logScrollPending || !this.logScrollContainer) {
+      return;
+    }
+
+    const container = this.logScrollContainer.nativeElement;
+    container.scrollTop = container.scrollHeight;
+    this.logScrollPending = false;
+  }
+
   get availableLogCategories(): string[] {
     return [...new Set(this.applicationLogs.map((entry) => entry.category))]
       .sort((left, right) => left.localeCompare(right));
@@ -585,9 +601,38 @@ export class AppComponent implements OnInit, OnDestroy {
 
   get filteredApplicationLogs(): ApplicationLogEntry[] {
     return this.applicationLogs.filter((entry) =>
-      (this.logLevelFilter === 'ALL' || entry.level === this.logLevelFilter) &&
-      (this.logCategoryFilter === 'ALL' || entry.category === this.logCategoryFilter)
-    ).reverse();
+      this.isLogLevelSelected(entry.level) &&
+      this.isLogCategorySelected(entry.category)
+    );
+  }
+
+  isLogLevelSelected(level: string): boolean {
+    return this.selectedLogLevels[level] !== false;
+  }
+
+  isLogCategorySelected(category: string): boolean {
+    return this.selectedLogCategories[category] !== false;
+  }
+
+  setLogLevelSelected(level: string, event: Event): void {
+    const selected = (event.target as HTMLInputElement).checked;
+    this.selectedLogLevels = { ...this.selectedLogLevels, [level]: selected };
+  }
+
+  setLogCategorySelected(category: string, event: Event): void {
+    const selected = (event.target as HTMLInputElement).checked;
+    this.selectedLogCategories = { ...this.selectedLogCategories, [category]: selected };
+  }
+
+  toggleLogFilter(filter: 'level' | 'category'): void {
+    this.activeLogFilter = this.activeLogFilter === filter ? null : filter;
+  }
+
+  toggleScrollLock(): void {
+    this.scrollLockEnabled = !this.scrollLockEnabled;
+    if (this.scrollLockEnabled) {
+      this.logScrollPending = true;
+    }
   }
 
   toggleLogs(): void {
@@ -599,6 +644,38 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.showLogs) {
       this.refreshLogs();
     }
+  }
+
+  clearLogs(): void {
+    if (!this.networkAdminAuthorized || this.clearingLogs) {
+      return;
+    }
+
+    this.clearingLogs = true;
+    this.logsActionError = '';
+    const generation = ++this.logRequestGeneration;
+    this.http.delete<void>('/api/kestro/peripherals/logs').subscribe({
+      next: () => {
+        if (generation !== this.logRequestGeneration) {
+          return;
+        }
+        this.logRequestGeneration += 1;
+        this.applicationLogs = [];
+        this.logsUnavailable = false;
+        this.logsActionError = '';
+        this.activeLogFilter = null;
+        this.logScrollPending = false;
+        this.clearingLogs = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.clearingLogs = false;
+        if (error.status === 401) {
+          this.expireNetworkAdminSession();
+          return;
+        }
+        this.logsActionError = 'Could not clear application logs.';
+      }
+    });
   }
 
   toggleAccountMenu(): void {
@@ -719,15 +796,29 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
+  private fetchLogs(): Observable<{
+    response: { logs: ApplicationLogEntry[] } | null;
+    generation: number;
+  }> {
+    const generation = this.logRequestGeneration;
+    return this.http.get<{ logs: ApplicationLogEntry[] }>('/api/kestro/peripherals/logs')
+      .pipe(
+        map((response) => ({ response, generation })),
+        catchError((error: HttpErrorResponse) => {
+          if (error.status === 401) {
+            this.expireNetworkAdminSession();
+          }
+          return of({ response: null, generation });
+        })
+      );
+  }
+
   private refreshLogs(): void {
-    this.http.get<{ logs: ApplicationLogEntry[] }>('/api/kestro/peripherals/logs')
-      .pipe(catchError((error: HttpErrorResponse) => {
-        if (error.status === 401) {
-          this.expireNetworkAdminSession();
-        }
-        return of(null);
-      }))
-      .subscribe((response) => this.updateLogs(response));
+    this.fetchLogs().subscribe(({ response, generation }) => {
+      if (generation === this.logRequestGeneration) {
+        this.updateLogs(response);
+      }
+    });
   }
 
   private refreshNetworkConnections(): void {
@@ -788,6 +879,8 @@ export class AppComponent implements OnInit, OnDestroy {
     this.logsUnavailable = response === null;
     if (response) {
       this.applicationLogs = response.logs;
+      this.logsActionError = '';
+      this.logScrollPending = true;
     }
   }
 
@@ -1192,6 +1285,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private clearNetworkAdminState(error: string): void {
+    this.logRequestGeneration += 1;
     this.networkAdminAuthorized = false;
     this.showLoginDialog = false;
     this.showUserMenu = false;
@@ -1202,9 +1296,13 @@ export class AppComponent implements OnInit, OnDestroy {
     this.applicationRestarting = false;
     this.showLogs = false;
     this.logsUnavailable = false;
+    this.logsActionError = '';
     this.applicationLogs = [];
-    this.logLevelFilter = 'ALL';
-    this.logCategoryFilter = 'ALL';
+    this.selectedLogLevels = {};
+    this.selectedLogCategories = {};
+    this.activeLogFilter = null;
+    this.clearingLogs = false;
+    this.logScrollPending = false;
     this.networkConfigError = false;
     this.networkConnections = [];
     this.selectedNetworkConnection = null;

@@ -42,6 +42,8 @@ class WebServer:
     def _log_request_started() -> None:
         if not request.path.startswith("/api/"):
             return
+        if request.path == "/api/kestro/peripherals/logs" and request.method == "DELETE":
+            return
         request.environ["kestro.request_started_at"] = time.perf_counter()
         logger.debug(
             "REST request started: %s %s",

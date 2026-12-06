@@ -1,5 +1,6 @@
 import logging
 import unittest
+from datetime import datetime
 from unittest.mock import patch
 
 from kestro_iot.log_buffer import ApplicationLogHandler
@@ -44,6 +45,28 @@ class ApplicationLogHandlerTests(unittest.TestCase):
         handler.emit(record)
 
         self.assertEqual(handler.snapshot()[0]["category"], "network")
+
+    def test_clear_removes_all_captured_entries(self) -> None:
+        handler = ApplicationLogHandler()
+        handler.emit(logging.LogRecord(
+            "kestro_iot", logging.INFO, __file__, 1, "entry", (), None
+        ))
+
+        handler.clear()
+
+        self.assertEqual(handler.snapshot(), [])
+
+    def test_timestamps_preserve_millisecond_precision(self) -> None:
+        handler = ApplicationLogHandler()
+        record = logging.LogRecord(
+            "kestro_iot", logging.INFO, __file__, 1, "entry", (), None
+        )
+        record.created = 1234567890.123456
+
+        handler.emit(record)
+
+        timestamp = datetime.fromisoformat(handler.snapshot()[0]["timestamp"])
+        self.assertEqual(timestamp.microsecond, 123000)
 
     def test_api_requests_are_logged_with_status_and_category(self) -> None:
         webserver = WebServer(__name__)

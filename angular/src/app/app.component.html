@@ -220,41 +220,103 @@
           <p class="eyebrow">DIAGNOSTICS</p>
           <h2 id="logs-title">Application logs</h2>
         </div>
-        <span class="updated">Latest 2,000 entries · refreshes every 3 seconds</span>
+        <div class="log-heading-actions">
+          <span class="updated">Latest 2,000 entries · refreshes every 3 seconds</span>
+          <button class="log-icon-button" type="button" aria-label="Clear all logs"
+                  title="Clear all logs" [disabled]="clearingLogs || !applicationLogs.length"
+                  (click)="clearLogs()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"
+                    fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button class="log-icon-button" type="button"
+                  [attr.aria-label]="scrollLockEnabled ? 'Disable scroll lock' : 'Enable scroll lock'"
+                  [attr.aria-pressed]="scrollLockEnabled"
+                  [title]="scrollLockEnabled ? 'Scroll lock enabled' : 'Scroll lock disabled'"
+                  (click)="toggleScrollLock()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path *ngIf="scrollLockEnabled"
+                    d="M7 10V7a5 5 0 0 1 10 0v3m-12 0h14v11H5z"
+                    fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+              <path *ngIf="!scrollLockEnabled"
+                    d="M7 10V7a5 5 0 0 1 9.5-2M5 10h14v11H5zm7 4v3"
+                    fill="none" stroke="currentColor" stroke-width="1.8"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
       </div>
       <p class="error-message" *ngIf="logsUnavailable" role="alert">
         Could not load application logs.
       </p>
-      <div class="log-filters" *ngIf="!logsUnavailable">
-        <label>
-          Level
-          <select [(ngModel)]="logLevelFilter">
-            <option value="ALL">All levels</option>
-            <option value="DEBUG">Debug</option>
-            <option value="INFO">Info</option>
-            <option value="WARNING">Warning</option>
-            <option value="ERROR">Error</option>
-          </select>
-        </label>
-        <label>
-          Category
-          <select [(ngModel)]="logCategoryFilter">
-            <option value="ALL">All categories</option>
-            <option *ngFor="let category of availableLogCategories" [value]="category">
-              {{ category | titlecase }}
-            </option>
-          </select>
-        </label>
+      <p class="error-message" *ngIf="logsActionError" role="alert">{{ logsActionError }}</p>
+      <div class="log-table-scroll" #logScrollContainer tabindex="0"
+           aria-label="Application log entries"
+           *ngIf="!logsUnavailable && applicationLogs.length">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th scope="col">Timestamp</th>
+              <th scope="col">
+                <div class="log-filter-heading">
+                  <span>Level</span>
+                  <button class="log-filter-button" type="button" aria-label="Filter by level"
+                          [attr.aria-expanded]="activeLogFilter === 'level'"
+                          (click)="toggleLogFilter('level')">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5z" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <div class="log-filter-menu" *ngIf="activeLogFilter === 'level'">
+                    <label *ngFor="let level of logLevels">
+                      <input type="checkbox" [checked]="isLogLevelSelected(level)"
+                             (change)="setLogLevelSelected(level, $event)">
+                      {{ level }}
+                    </label>
+                  </div>
+                </div>
+              </th>
+              <th scope="col">
+                <div class="log-filter-heading">
+                  <span>Category</span>
+                  <button class="log-filter-button" type="button" aria-label="Filter by category"
+                          [attr.aria-expanded]="activeLogFilter === 'category'"
+                          (click)="toggleLogFilter('category')">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5z" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <div class="log-filter-menu" *ngIf="activeLogFilter === 'category'">
+                    <label *ngFor="let category of availableLogCategories">
+                      <input type="checkbox" [checked]="isLogCategorySelected(category)"
+                             (change)="setLogCategorySelected(category, $event)">
+                      {{ category | titlecase }}
+                    </label>
+                  </div>
+                </div>
+              </th>
+              <th scope="col">Message</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let entry of filteredApplicationLogs"
+                [ngClass]="'log-' + entry.level.toLowerCase()">
+              <td><time [attr.datetime]="entry.timestamp">{{ entry.timestamp | date:'MMM d, y, h:mm:ss.SSS a' }}</time></td>
+              <td><span class="log-level">{{ entry.level }}</span></td>
+              <td>{{ entry.category }}</td>
+              <td class="log-message">
+                <span>{{ entry.message }}</span>
+                <small>{{ entry.logger }}</small>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <ol class="log-list" *ngIf="!logsUnavailable && filteredApplicationLogs.length > 0">
-        <li *ngFor="let entry of filteredApplicationLogs"
-            [ngClass]="'log-' + entry.level.toLowerCase()">
-          <time>{{ entry.timestamp | date:'short' }}</time>
-          <strong>{{ entry.level }}</strong>
-          <span class="log-source"><span class="log-category">[{{ entry.category }}]</span> {{ entry.logger }}</span>
-          <span class="log-message">{{ entry.message }}</span>
-        </li>
-      </ol>
       <p class="empty-state" *ngIf="!logsUnavailable && filteredApplicationLogs.length === 0">
         No log entries match the selected filters.
       </p>

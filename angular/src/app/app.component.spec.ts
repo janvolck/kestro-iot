@@ -87,7 +87,7 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
-  it('filters log entries by severity and category', () => {
+  it('filters log entries by checkbox-selected severity and category', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const component = fixture.componentInstance;
     component.applicationLogs = [
@@ -114,15 +114,98 @@ describe('AppComponent', () => {
       }
     ];
 
-    component.logLevelFilter = 'INFO';
+    component.selectedLogLevels = { DEBUG: false, WARNING: false, ERROR: false };
     expect(component.filteredApplicationLogs.map((entry) => entry.message))
       .toEqual(['pin changed']);
 
-    component.logLevelFilter = 'ALL';
-    component.logCategoryFilter = 'network';
+    component.selectedLogLevels = {};
+    component.selectedLogCategories = { gpio: false };
     expect(component.filteredApplicationLogs.map((entry) => entry.message))
       .toEqual(['network refresh failed']);
     expect(component.availableLogCategories).toEqual(['gpio', 'network']);
+    fixture.destroy();
+  });
+
+  it('shows four log columns and keeps filter controls available when all levels are hidden', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/network/session')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    const component = fixture.componentInstance;
+    component.applicationLogs = [{
+      timestamp: '2026-12-06T15:00:00+01:00',
+      level: 'INFO',
+      category: 'api',
+      logger: 'kestro_iot.webapp',
+      message: 'request completed'
+    }];
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(Array.from(compiled.querySelectorAll('.log-table thead th'))
+      .map((heading) => heading.textContent?.trim().replace(/\s+/g, ' ')))
+      .toEqual(['Timestamp', 'Level', 'Category', 'Message']);
+    expect(compiled.querySelector('.log-table time')?.textContent)
+      .toMatch(/\.\d{3}/);
+
+    compiled.querySelector<HTMLButtonElement>('[aria-label="Filter by level"]')?.click();
+    fixture.detectChanges();
+    const infoCheckbox = compiled.querySelectorAll<HTMLInputElement>(
+      '.log-filter-menu input'
+    )[1];
+    expect(infoCheckbox).toBeDefined();
+    if (infoCheckbox) {
+      infoCheckbox.checked = false;
+      infoCheckbox.dispatchEvent(new Event('change'));
+    }
+    fixture.detectChanges();
+
+    expect(component.filteredApplicationLogs).toEqual([]);
+    expect(compiled.querySelector('.log-table-scroll')).not.toBeNull();
+    expect(compiled.querySelector('[aria-label="Filter by level"]')).not.toBeNull();
+    fixture.destroy();
+  });
+
+  it('clears logs and ignores a GET response that was already in flight', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    component.networkAdminAuthorized = true;
+    component.toggleLogs();
+    const pendingLogs = httpMock.expectOne((request) =>
+      request.url === '/api/kestro/peripherals/logs' && request.method === 'GET'
+    );
+
+    component.clearLogs();
+    const clearRequest = httpMock.expectOne((request) =>
+      request.url === '/api/kestro/peripherals/logs' && request.method === 'DELETE'
+    );
+    expect(clearRequest.request.method).toBe('DELETE');
+    clearRequest.flush(null);
+    pendingLogs.flush({
+      logs: [{
+        timestamp: '2026-12-06T15:00:00+01:00',
+        level: 'INFO',
+        category: 'api',
+        logger: 'kestro_iot.webapp',
+        message: 'stale response'
+      }]
+    });
+
+    expect(component.applicationLogs).toEqual([]);
+    expect(component.clearingLogs).toBeFalse();
+    fixture.destroy();
+  });
+
+  it('toggles scroll lock and identifies the enabled state', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+
+    expect(component.scrollLockEnabled).toBeTrue();
+    component.toggleScrollLock();
+    expect(component.scrollLockEnabled).toBeFalse();
+    component.toggleScrollLock();
+    expect(component.scrollLockEnabled).toBeTrue();
     fixture.destroy();
   });
 

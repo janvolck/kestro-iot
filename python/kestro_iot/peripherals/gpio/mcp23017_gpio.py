@@ -171,29 +171,75 @@ class Mcp23017Gpio(BaseGpio):
         self.mcp.clear_ints()
 
         interrupts = []
+        observed_flags = []
         for pin in flags:
+            observed_flags.append(pin)
             if pin in self.__pin_to_gpio_id:
                 gpio_id = self.__pin_to_gpio_id[pin]
                 interrupts.append(gpio_id)
+                logger.debug(
+                    "MCP23017 GPIO device %s interrupt on hardware pin %s maps to ID %s",
+                    self.id,
+                    pin,
+                    gpio_id,
+                    extra={"category": "gpio"},
+                )
+            else:
+                logger.debug(
+                    "MCP23017 GPIO device %s interrupt on unconfigured hardware pin %s",
+                    self.id,
+                    pin,
+                    extra={"category": "gpio"},
+                )
 
         status_changed = False
-        for gpio_id, pin in self.__pins.items():
+        pin_observations = []
+        for gpio_id in self.__pins:
             known_state = None
             current_state = self.__pins[gpio_id].value
 
             if gpio_id in self.__pin_states:
                 known_state = self.__pin_states[gpio_id]
 
+            interrupt_detected = gpio_id in interrupts
+            sampled_state = current_state
             # check if we might have missed a state change via one of the interrupt flags
-            if known_state == current_state and gpio_id in interrupts:
-                current_state = not current_state
-
-            if known_state != current_state:
+            if known_state == current_state and interrupt_detected:
                 logger.debug(
-                    "MCP23017 pin %s mapped to %s changed to %s",
-                    pin,
+                    "MCP23017 GPIO device %s ID %s reported an interrupt but sampled "
+                    "state is unchanged (%s); assuming a missed transition",
+                    self.id,
                     gpio_id,
                     current_state,
+                    extra={"category": "gpio"},
+                )
+                current_state = not current_state
+
+            pin_observations.append(
+                f"{gpio_id}(previous={known_state}, sampled={sampled_state}, "
+                f"interrupt={interrupt_detected}, resolved={current_state}, "
+                f"status={self._convert_pin_state(gpio_id, current_state)})"
+            )
+
+            if known_state != current_state:
+                status = self._convert_pin_state(gpio_id, current_state)
+                logger.debug(
+                    "MCP23017 GPIO device %s ID %s changed from %s to %s",
+                    self.id,
+                    gpio_id,
+                    known_state,
+                    current_state,
+                    extra={"category": "gpio"},
+                )
+                logger.info(
+                    "MCP23017 GPIO device %s ID %s changed from raw state %s to %s "
+                    "(reported status %s)",
+                    self.id,
+                    gpio_id,
+                    known_state,
+                    current_state,
+                    status,
+                    extra={"category": "gpio"},
                 )
                 self.__pin_states[gpio_id] = current_state
                 status_changed = True
@@ -204,8 +250,18 @@ class Mcp23017Gpio(BaseGpio):
                     self._outputs[gpio_id] = current_state
 
                 self._publish_pin_state_changed(
-                    gpio_id, self._convert_pin_state(gpio_id, current_state)
+                    gpio_id, status
                 )
+
+        logger.debug(
+            "MCP23017 GPIO device %s refresh result: interrupt_flags=%s, "
+            "pin_states=[%s], status_changed=%s",
+            self.id,
+            observed_flags,
+            ", ".join(pin_observations) or "none",
+            status_changed,
+            extra={"category": "gpio"},
+        )
 
         if status_changed:
             self._publish_status_changed(self.status())

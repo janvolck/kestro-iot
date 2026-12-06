@@ -5,29 +5,6 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Kestro Home Assistant Services",
-      "type": "debugpy",
-      "request": "launch",
-      "cwd": "${workspaceFolder}/python",
-      "module": "kestro",
-      "console": "integratedTerminal"
-    },
-    {
-      "name": "Kestro Home Assistant Services (Attach)",
-      "type": "debugpy",
-      "request": "attach",
-      "connect": {
-        "host": "192.168.100.54",
-        "port": 5678
-      },
-      "pathMappings": [
-        {
-          "localRoot": "${workspaceFolder}",
-          "remoteRoot": "/mnt/host/janvolck/kestro-ha"
-        }
-      ]
-    },
-    {
       "name": "kestro-iot@rpi4-mancave (Attach)",
       "type": "debugpy",
       "request": "attach",
@@ -39,6 +16,21 @@
         {
           "localRoot": "${workspaceFolder}",
           "remoteRoot": "/mnt/host/janvolck/kestro-iot"
+        }
+      ]
+    },
+    {
+      "name": "kestro-iot@192.168.100.74 (Attach)",
+      "type": "debugpy",
+      "request": "attach",
+      "connect": {
+        "host": "192.168.100.74",
+        "port": 5678
+      },
+      "pathMappings": [
+        {
+          "localRoot": "${workspaceFolder}",
+          "remoteRoot": "/home/kestro-iot/host"
         }
       ]
     },

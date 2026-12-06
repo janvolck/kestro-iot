@@ -68,6 +68,31 @@ class DisplayStatusTests(unittest.TestCase):
             },
         )
 
+    def test_clear_logs_endpoint_requires_admin_session(self) -> None:
+        app = Flask(__name__)
+        app.register_blueprint(peripherals_controller.api)
+
+        with patch.object(
+            peripherals_controller,
+            "require_service_user_session",
+            return_value=app.response_class(status=401),
+        ):
+            response = app.test_client().delete("/api/kestro/peripherals/logs")
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_authenticated_user_can_clear_application_logs(self) -> None:
+        app = Flask(__name__)
+        app.register_blueprint(peripherals_controller.api)
+
+        with patch.object(
+            peripherals_controller, "require_service_user_session", return_value=None
+        ), patch.object(peripherals_controller, "clear_application_logs") as clear_logs:
+            response = app.test_client().delete("/api/kestro/peripherals/logs")
+
+        self.assertEqual(response.status_code, 204)
+        clear_logs.assert_called_once_with()
+
     def test_manager_reports_the_last_resolved_template_text(self) -> None:
         configuration = ConfigParser()
         configuration.add_section("main_display")

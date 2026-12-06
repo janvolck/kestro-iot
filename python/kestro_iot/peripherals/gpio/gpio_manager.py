@@ -77,12 +77,14 @@ class GpioManager:
         self._devices.pop(id)
 
     def status(self):
-        result = {"inputs": [], "outputs": [], "pulses": []}
+        result = {"devices": [], "inputs": [], "outputs": [], "pulses": []}
+        devices = []
         inputs = []
         outputs = []
         pulses = []
 
         for device in self._devices.values():
+            devices.append(device.id)
             device_status = device.status()
             if device_status:
                 if "outputs" in device_status and device_status["outputs"]:
@@ -96,6 +98,9 @@ class GpioManager:
                 if "pulses" in device_status and device_status["pulses"]:
                     for pulse in device_status["pulses"]:
                         pulses.append(pulse)
+
+        if len(devices) > 0:
+            result["devices"] = devices
 
         if len(inputs) > 0:
             result["inputs"] = inputs

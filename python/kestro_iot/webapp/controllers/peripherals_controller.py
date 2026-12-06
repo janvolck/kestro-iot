@@ -4,7 +4,7 @@ from typing import Optional
 from flask import Blueprint, Response, abort, jsonify
 
 from ..admin_auth import require_service_user_session
-from ...log_buffer import get_application_logs
+from ...log_buffer import clear_application_logs, get_application_logs
 from ...peripherals.peripheral_service import PeripheralService
 
 peripheral_service: Optional[PeripheralService] = None
@@ -108,6 +108,15 @@ def application_logs() -> Response:
     if auth_error is not None:
         return auth_error
     return jsonify(logs=get_application_logs())
+
+
+@api.route("/logs", methods=["DELETE"])
+def clear_application_log_buffer() -> Response:
+    auth_error = require_service_user_session()
+    if auth_error is not None:
+        return auth_error
+    clear_application_logs()
+    return Response(status=204)
 
 
 @api.route("/logs/raw")

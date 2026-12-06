@@ -43,7 +43,7 @@ class ApplicationLogHandler(logging.Handler):
             entry = {
                 "timestamp": datetime.fromtimestamp(record.created)
                 .astimezone()
-                .isoformat(timespec="seconds"),
+                .isoformat(timespec="milliseconds"),
                 "level": record.levelname,
                 "category": self._category(record),
                 "logger": record.name,
@@ -57,6 +57,10 @@ class ApplicationLogHandler(logging.Handler):
     def snapshot(self) -> List[Dict[str, str]]:
         with self._lock:
             return list(self._entries)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
 
 
 _log_buffer_handler = ApplicationLogHandler()
@@ -99,3 +103,7 @@ def configure_application_logging() -> None:
 
 def get_application_logs() -> List[Dict[str, str]]:
     return _log_buffer_handler.snapshot()
+
+
+def clear_application_logs() -> None:
+    _log_buffer_handler.clear()
