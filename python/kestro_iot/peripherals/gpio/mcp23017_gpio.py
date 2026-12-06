@@ -55,13 +55,15 @@ class Mcp23017Gpio(BaseGpio):
             gpio_config = None
             gpio_id: str = ""
             gpio_mode: Optional[str] = None
-            gpio_state: Optional[digitalio.Pull] = None
+            gpio_state = digitalio.Pull.UP
             gpio_value: bool = False
 
-            if pin_id in self._configuration and self._configuration.get(pin_id) is str:
-                gpio_id = str(self._configuration.get(pin_id))
-                if configuration.has_section(gpio_id):
-                    gpio_config = configuration[gpio_id]
+            if pin_id in self._configuration:
+                value = self._configuration.get(pin_id)
+                if isinstance(value, str):
+                    gpio_id = value
+                    if configuration.has_section(gpio_id):
+                        gpio_config = configuration[gpio_id]
 
             if gpio_config:
                 if "mode" in gpio_config:
@@ -89,8 +91,6 @@ class Mcp23017Gpio(BaseGpio):
             if gpio_mode:
                 if "input" == gpio_mode or "pulses" == gpio_mode:
                     input_interrupts |= 1 << pin
-                    if gpio_state is None:
-                        gpio_state = digitalio.Pull.UP
                     mcp_pin.switch_to_input(pull=gpio_state)
                     self._inputs[gpio_id] = mcp_pin.value
                     self.__pins[gpio_id] = mcp_pin

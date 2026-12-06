@@ -125,6 +125,9 @@ class GpioManager:
 
         return result
 
+    def has_output(self, pin: str) -> bool:
+        return any(device.has_output(pin) for device in self._devices.values())
+
     def set_pin_state(self, pin: str, status: bool):
         pinFound = False
 

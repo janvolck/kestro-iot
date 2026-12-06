@@ -56,12 +56,11 @@ def off(pin_id: str) -> Response:
 
 @api.route("/gpios/<string:pin_id>/toggle", methods=["POST"])
 def toggle(pin_id: str) -> Response:
-    auth_error = require_service_user_session()
-    if auth_error is not None:
-        return auth_error
-
     service = _get_peripheral_service()
-    service.gpio().toggle(pin_id)
+    gpio = service.gpio()
+    if not gpio.has_output(pin_id):
+        abort(404)
+    gpio.toggle(pin_id)
     return Response(status=204)
 
 

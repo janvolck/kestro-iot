@@ -317,6 +317,25 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('app-configuration-panel')).toBeNull();
     expect(compiled.querySelector('[role="dialog"]')).toBeNull();
 
+    const outputToggle = compiled.querySelector<HTMLButtonElement>('.gpio-output-toggle');
+    expect(compiled.querySelectorAll('.gpio-output-toggle').length).toBe(1);
+    expect(outputToggle?.getAttribute('aria-label'))
+      .toBe('Toggle relay output (currently Low)');
+    expect(outputToggle?.getAttribute('aria-pressed')).toBe('false');
+    expect(outputToggle?.textContent).toContain('Click to toggle');
+    expect(outputToggle?.querySelector('.gpio-switch')?.textContent).toContain('OFF');
+    outputToggle?.click();
+    const toggleRequest = httpMock.expectOne(
+      '/api/kestro/peripherals/gpios/relay/toggle'
+    );
+    expect(toggleRequest.request.method).toBe('POST');
+    toggleRequest.flush(null);
+    fixture.detectChanges();
+    expect(outputToggle?.textContent).toContain('High');
+    expect(outputToggle?.getAttribute('aria-pressed')).toBe('true');
+    expect(outputToggle?.querySelector('.gpio-switch')?.classList.contains('is-on')).toBe(true);
+    expect(outputToggle?.querySelector('.gpio-switch')?.textContent).toContain('ON');
+
     const displayDriver = Array.from(
       compiled.querySelectorAll<HTMLButtonElement>('.device-driver')
     ).find((button) => button.textContent?.trim() === 'ssd1306');

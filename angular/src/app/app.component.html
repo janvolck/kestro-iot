@@ -444,9 +444,34 @@
           <span class="live-indicator" *ngIf="!gpioError"><span class="status-dot"></span>Live</span>
         </div>
         <p class="error-message" *ngIf="gpioError" role="alert">GPIO status is unavailable.</p>
+        <p class="error-message" *ngIf="gpioActionError" role="alert">{{ gpioActionError }}</p>
         <ul class="data-list" *ngIf="!gpioError && pinStatuses.length > 0">
           <li *ngFor="let pin of pinStatuses">
-            <span>{{ pin.name }} <small>{{ pin.kind }}</small></span><strong>{{ pin.value }}</strong>
+            <button *ngIf="pin.kind === 'Output'; else readOnlyPin"
+                    class="gpio-output-toggle" type="button"
+                    [disabled]="gpioTogglePending[pin.name]"
+                    [attr.aria-busy]="gpioTogglePending[pin.name]"
+                    [attr.aria-label]="'Toggle ' + pin.name + ' output (currently ' + pin.value + ')'"
+                    [attr.aria-pressed]="pin.value === 'High'"
+                    (click)="toggleGpioOutput(pin)">
+              <span class="gpio-output-name">
+                <strong>{{ pin.name }}</strong>
+                <small>Output · Click to toggle</small>
+              </span>
+              <span class="gpio-output-control">
+                <strong class="gpio-output-level">
+                  {{ gpioTogglePending[pin.name] ? 'Switching…' : pin.value }}
+                </strong>
+                <span class="gpio-switch" [class.is-on]="pin.value === 'High'" aria-hidden="true">
+                  <span class="gpio-switch-text">{{ pin.value === 'High' ? 'ON' : 'OFF' }}</span>
+                  <span class="gpio-switch-thumb"></span>
+                </span>
+              </span>
+            </button>
+            <ng-template #readOnlyPin>
+              <span>{{ pin.name }} <small>{{ pin.kind }}</small></span>
+              <strong>{{ pin.value }}</strong>
+            </ng-template>
           </li>
         </ul>
         <p class="empty-state" *ngIf="!gpioError && pinStatuses.length === 0">

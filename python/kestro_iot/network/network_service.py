@@ -49,11 +49,11 @@ class NetworkService:
                 if config.has_option(interface, "name"):
                     name = config.get(interface, "name")
 
-            if iface:
-                self._ifaces[interface] = iface
+                if iface:
+                    self._ifaces[interface] = iface
 
-            if name:
-                self._iface_names[interface] = name
+                if name:
+                    self._iface_names[interface] = name
 
     @staticmethod
     def _plain_value(value: Any) -> Any:

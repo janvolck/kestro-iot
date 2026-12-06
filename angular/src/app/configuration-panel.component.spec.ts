@@ -181,4 +181,33 @@ describe('ConfigurationPanelComponent', () => {
     expect(expanderPinSelect.querySelectorAll('option').length).toBe(16);
     fixture.destroy();
   });
+
+  it('shows the input pull setting only for input-capable GPIO modes', () => {
+    const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
+      gpio: [{
+        id: 'board.io',
+        type: 'board',
+        enabled: true,
+        settings: {},
+        pins: [
+          { pin: 'd1', id: 'light.out', settings: { mode: 'output' } },
+          { pin: 'd2', id: 'button.in', settings: { mode: 'input' } },
+          { pin: 'd3', id: 'counter', settings: { mode: 'pulses' } }
+        ]
+      }],
+      sensors: [],
+      displays: []
+    });
+    fixture.detectChanges();
+
+    const channels = fixture.nativeElement.querySelectorAll(
+      '.gpio-channel'
+    ) as NodeListOf<HTMLElement>;
+    expect(channels[0].textContent).not.toContain('Input pull');
+    expect(channels[1].textContent).toContain('Input pull');
+    expect(channels[2].textContent).toContain('Input pull');
+    fixture.destroy();
+  });
 });

@@ -365,7 +365,7 @@ interface NetworkConnectionStatus {
 
 interface PinStatus {
   name: string;
-  kind: string;
+  kind: 'Input' | 'Output' | 'Pulse';
   value: string;
 }
 
@@ -406,6 +406,8 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   peripheralDetailsError = false;
   hardwarePermissionErrors: string[] = [];
   gpioError = false;
+  gpioActionError = '';
+  gpioTogglePending: Record<string, boolean> = {};
   sensorError = false;
   displayError = false;
   networkError = false;
@@ -644,6 +646,33 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     if (this.showLogs) {
       this.refreshLogs();
     }
+  }
+
+  toggleGpioOutput(pin: PinStatus): void {
+    if (pin.kind !== 'Output' || this.gpioTogglePending[pin.name]) {
+      return;
+    }
+
+    const previousValue = pin.value;
+    const toggledValue = previousValue === 'High' ? 'Low' : 'High';
+    this.gpioActionError = '';
+    this.gpioTogglePending = { ...this.gpioTogglePending, [pin.name]: true };
+    this.http.post<void>(
+      `/api/kestro/peripherals/gpios/${encodeURIComponent(pin.name)}/toggle`,
+      null
+    ).pipe(takeUntil(this.destroyed)).subscribe({
+      next: () => {
+        const currentPin = this.pinStatuses.find((status) => status.name === pin.name);
+        if (currentPin?.value === previousValue) {
+          currentPin.value = toggledValue;
+        }
+        this.gpioTogglePending = { ...this.gpioTogglePending, [pin.name]: false };
+      },
+      error: () => {
+        this.gpioTogglePending = { ...this.gpioTogglePending, [pin.name]: false };
+        this.gpioActionError = `Could not toggle GPIO output "${pin.name}".`;
+      }
+    });
   }
 
   clearLogs(): void {
@@ -1243,11 +1272,11 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     });
   }
 
-  private toPinStatus(pin: GpioPin, kind: string): PinStatus {
+  private toPinStatus(pin: GpioPin, kind: PinStatus['kind']): PinStatus {
     return {
       name: pin.pin,
       kind,
-      value: this.formatValue(pin.value)
+      value: this.formatGpioValue(pin.value, kind)
     };
   }
 

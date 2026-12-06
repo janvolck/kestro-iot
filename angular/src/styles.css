@@ -92,6 +92,26 @@ h2 { margin: 0; font-size: 21px; letter-spacing: -.035em; }
 .updated { color: var(--text-subtle); font-size: 11px; }
 .empty-state { margin: 15px 0 0; color: var(--text-subtle); font-size: 11px; line-height: 1.5; }
 
+.gpio-output-toggle { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 1px solid transparent; border-radius: 9px; background: var(--surface-subtle); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color .18s ease, border-color .18s ease; }
+.gpio-output-toggle:hover:not(:disabled) { border-color: var(--border-strong); background: var(--accent-pale); }
+.gpio-output-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.gpio-output-toggle:disabled { opacity: .65; cursor: wait; }
+.gpio-output-name { min-width: 0; display: grid; gap: 3px; }
+.gpio-output-name strong { color: var(--text-primary); font-size: 12px; }
+.gpio-output-name small { margin: 0; color: var(--text-subtle); font-size: 10px; }
+.gpio-output-control { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
+.gpio-output-level { min-width: 32px; color: var(--text-secondary); font-size: 11px; text-align: right; }
+.gpio-switch { position: relative; width: 58px; height: 30px; flex: 0 0 58px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--border); transition: background-color .18s ease, border-color .18s ease; }
+.gpio-switch.is-on { border-color: var(--success); background: var(--success); }
+.gpio-switch-text { position: absolute; top: 50%; right: 6px; color: var(--text-secondary); font-size: 8px; font-weight: 800; line-height: 1; transform: translateY(-50%); }
+.gpio-switch.is-on .gpio-switch-text { right: auto; left: 7px; color: var(--button-foreground); }
+.gpio-switch-thumb { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px var(--surface-shadow); transition: transform .18s ease; }
+.gpio-switch.is-on .gpio-switch-thumb { transform: translateX(28px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gpio-output-toggle, .gpio-switch, .gpio-switch-thumb { transition: none; }
+}
+
 .log-heading-actions { display: flex; align-items: center; gap: 8px; }
 .log-icon-button, .log-filter-button { display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface); color: var(--text-secondary); cursor: pointer; }
 .log-icon-button { width: 34px; height: 34px; }

@@ -21,7 +21,7 @@ class BoardGpio(BaseGpio):
         self.__pins: dict[str, digitalio.DigitalInOut] = {}
 
         for pin_id in self._configuration:
-            board_pin: Optional[digitalio.Pin] = None
+            board_pin = None
             gpio_config = None
             gpio_id: str = ""
             gpio_mode: Optional[str] = None
@@ -33,10 +33,12 @@ class BoardGpio(BaseGpio):
             else:
                 continue
 
-            if pin_id in self._configuration and self._configuration.get(pin_id) is str:
-                gpio_id = str(self._configuration.get(pin_id))
-                if gpio_id and configuration.has_section(gpio_id):
-                    gpio_config = configuration[gpio_id]
+            if pin_id in self._configuration:
+                value = self._configuration.get(pin_id)
+                if isinstance(value, str):
+                    gpio_id = value
+                    if gpio_id and configuration.has_section(gpio_id):
+                        gpio_config = configuration[gpio_id]
 
             if gpio_config:
                 if "mode" in gpio_config:

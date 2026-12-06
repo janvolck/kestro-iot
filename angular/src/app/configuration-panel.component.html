@@ -167,7 +167,7 @@
                 <option value="pulses">Pulses</option>
               </select>
             </label>
-            <label>
+            <label *ngIf="pin.settings['mode'] === 'input' || pin.settings['mode'] === 'pulses'">
               Input pull
               <select [(ngModel)]="pin.settings['state']" [ngModelOptions]="{standalone: true}"
                       (ngModelChange)="message = ''">
