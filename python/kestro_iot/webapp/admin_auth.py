@@ -15,7 +15,7 @@ def _service_username() -> Optional[str]:
     try:
         return pwd.getpwuid(os.geteuid()).pw_name
     except KeyError:
-        logger.exception("Could not resolve the Kestro service account")
+        logger.warning("Could not resolve the Kestro service account", exc_info=True)
         return None
 
 
@@ -59,7 +59,10 @@ def authenticate_service_user() -> Optional[Response]:
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
-        logger.exception("Could not verify sudo access for the Kestro service account")
+        logger.warning(
+            "Could not verify sudo access for the Kestro service account",
+            exc_info=True,
+        )
         response = jsonify(error="System sudo authentication is unavailable.")
         response.status_code = 503
         return response

@@ -9,6 +9,7 @@ import {
 
 type RefreshInterval = 1 | 5 | 10 | 15 | 20 | 25 | 30;
 type ThemePreference = 'system' | 'light' | 'dark';
+type LogLevelFilter = 'ALL' | 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR';
 
 interface ApplicationStatus {
   version: string;
@@ -372,6 +373,7 @@ interface PinStatus {
 interface ApplicationLogEntry {
   timestamp: string;
   level: string;
+  category: string;
   logger: string;
   message: string;
 }
@@ -421,6 +423,8 @@ export class AppComponent implements OnInit, OnDestroy {
   showLogs = false;
   logsUnavailable = false;
   applicationLogs: ApplicationLogEntry[] = [];
+  logLevelFilter: LogLevelFilter = 'ALL';
+  logCategoryFilter = 'ALL';
   lastChecked: Date | null = null;
   readings: Reading[] = [];
   pinStatuses: PinStatus[] = [];
@@ -572,6 +576,18 @@ export class AppComponent implements OnInit, OnDestroy {
     this.systemThemeQuery?.removeEventListener('change', this.onSystemThemeChange);
     this.destroyed.next();
     this.destroyed.complete();
+  }
+
+  get availableLogCategories(): string[] {
+    return [...new Set(this.applicationLogs.map((entry) => entry.category))]
+      .sort((left, right) => left.localeCompare(right));
+  }
+
+  get filteredApplicationLogs(): ApplicationLogEntry[] {
+    return this.applicationLogs.filter((entry) =>
+      (this.logLevelFilter === 'ALL' || entry.level === this.logLevelFilter) &&
+      (this.logCategoryFilter === 'ALL' || entry.category === this.logCategoryFilter)
+    ).reverse();
   }
 
   toggleLogs(): void {
@@ -1187,6 +1203,8 @@ export class AppComponent implements OnInit, OnDestroy {
     this.showLogs = false;
     this.logsUnavailable = false;
     this.applicationLogs = [];
+    this.logLevelFilter = 'ALL';
+    this.logCategoryFilter = 'ALL';
     this.networkConfigError = false;
     this.networkConnections = [];
     this.selectedNetworkConnection = null;

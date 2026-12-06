@@ -82,6 +82,7 @@ class NetworkService:
         return (signature, value)
 
     async def connections(self) -> List[Dict[str, Any]]:
+        self.__log.debug("Reading NetworkManager connections")
         dbus = sdbus.sd_bus_open_system()
         try:
             settings = NetworkManagerSettings(dbus)
@@ -113,6 +114,7 @@ class NetworkService:
             dbus.close()
 
     async def connection(self, uuid: str) -> Dict[str, Any]:
+        self.__log.debug("Reading NetworkManager connection %s", uuid)
         dbus = sdbus.sd_bus_open_system()
         try:
             settings = NetworkManagerSettings(dbus)
@@ -126,6 +128,11 @@ class NetworkService:
             dbus.close()
 
     async def update_connection(self, uuid: str, changes: Dict[str, Any]) -> Dict[str, Any]:
+        self.__log.debug(
+            "Updating NetworkManager connection %s fields %s",
+            uuid,
+            sorted(changes),
+        )
         dbus = sdbus.sd_bus_open_system()
         try:
             settings = NetworkManagerSettings(dbus)
@@ -152,6 +159,7 @@ class NetworkService:
                 )
 
             await connection.update(raw)
+            self.__log.info("Updated NetworkManager connection %s", uuid)
             raw = await connection.get_settings()
             connection_data = raw.get("connection", {})
             ipv4_data = raw.get("ipv4", {})
@@ -169,16 +177,20 @@ class NetworkService:
             dbus.close()
 
     async def delete_connection(self, uuid: str) -> None:
+        self.__log.debug("Deleting NetworkManager connection %s", uuid)
         dbus = sdbus.sd_bus_open_system()
         try:
             settings = NetworkManagerSettings(dbus)
             path = await settings.get_connection_by_uuid(uuid)
             connection = NetworkConnectionSettings(path, dbus)
             await connection.delete()
+            self.__log.info("Deleted NetworkManager connection %s", uuid)
         finally:
             dbus.close()
 
     async def refresh(self):
+        self.__log.debug("Refreshing configured network interfaces")
+        previous_addresses = self._addresses
         address = None
         addresses = []
 
@@ -220,14 +232,24 @@ class NetworkService:
                             address = iface_address
 
             except NetworkManagerBaseError as e:
-                self.__log.error("Failed to get interface " + str(e))
-                pass
+                self.__log.warning(
+                    "Failed to get interface %s: %s",
+                    iface,
+                    e,
+                    exc_info=True,
+                )
             except Exception as e:
-                self.__log.error("Failed to get interface " + str(e))
-                pass
+                self.__log.warning(
+                    "Failed to get interface %s: %s",
+                    iface,
+                    e,
+                    exc_info=True,
+                )
 
         if address is None:
             address = "No Connection"
 
         self._address = address
         self._addresses = addresses
+        if addresses != previous_addresses:
+            self.__log.info("Network address state changed: %r", addresses)

@@ -102,4 +102,83 @@ describe('ConfigurationPanelComponent', () => {
     expect(component.fieldsFor(displays, device)).toBe(spiFields);
     fixture.destroy();
   });
+
+  it('shows available display property names and their current values', () => {
+    const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
+      gpio: [],
+      sensors: [],
+      displays: [{
+        id: 'main.display',
+        type: 'ssd1306',
+        enabled: true,
+        settings: { text_format: '' }
+      }]
+    });
+    fixture.detectChanges();
+
+    const buttons = fixture.nativeElement.querySelectorAll(
+      'button'
+    ) as NodeListOf<HTMLButtonElement>;
+    const showButton = Array.from(buttons).find((button) =>
+      button.textContent?.includes('Show available properties and values') === true
+    );
+    expect(showButton).toBeDefined();
+    showButton?.click();
+    const propertiesRequest = httpMock.expectOne('/api/kestro/peripherals/display-properties');
+    expect(propertiesRequest.request.method).toBe('GET');
+    propertiesRequest.flush({ local_address: 'eth0: 192.0.2.1', room_temperature: '20' });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Current display properties');
+    expect(fixture.nativeElement.textContent).toContain('room_temperature');
+    expect(fixture.nativeElement.textContent).toContain('20');
+    expect(fixture.nativeElement.textContent).toContain('eth0: 192.0.2.1');
+    fixture.destroy();
+  });
+
+  it('offers only unused hardware pins supported by each GPIO device type', () => {
+    const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
+      gpio: [{
+        id: 'board.io',
+        type: 'board',
+        enabled: true,
+        settings: {},
+        pins: [
+          { pin: 'd1', id: 'light.one', settings: {} },
+          { pin: 'd2', id: 'light.two', settings: {} }
+        ]
+      }, {
+        id: 'mcp.io',
+        type: 'mcp23017',
+        enabled: true,
+        settings: {},
+        pins: [{ pin: 'gpa0', id: 'light.three', settings: {} }]
+      }],
+      sensors: [],
+      displays: []
+    });
+    fixture.detectChanges();
+
+    const devices = fixture.nativeElement.querySelectorAll(
+      '.configuration-category:first-of-type .configuration-device'
+    ) as NodeListOf<HTMLElement>;
+    const boardPinSelects = devices[0].querySelectorAll(
+      '.gpio-channel select'
+    ) as NodeListOf<HTMLSelectElement>;
+    const expanderPinSelect = devices[1].querySelector(
+      '.gpio-channel select'
+    ) as HTMLSelectElement;
+
+    expect(boardPinSelects[0].querySelector('option[value="d1"]')).not.toBeNull();
+    expect(boardPinSelects[0].querySelector('option[value="d2"]')).toBeNull();
+    expect(boardPinSelects[0].querySelectorAll('option').length).toBe(127);
+    expect(expanderPinSelect.querySelector('option[value="gpa0"]')).not.toBeNull();
+    expect(expanderPinSelect.querySelector('option[value="d1"]')).toBeNull();
+    expect(expanderPinSelect.querySelectorAll('option').length).toBe(16);
+    fixture.destroy();
+  });
 });

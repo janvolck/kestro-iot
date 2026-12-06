@@ -220,21 +220,43 @@
           <p class="eyebrow">DIAGNOSTICS</p>
           <h2 id="logs-title">Application logs</h2>
         </div>
-        <span class="updated">Latest 200 entries · refreshes every 3 seconds</span>
+        <span class="updated">Latest 2,000 entries · refreshes every 3 seconds</span>
       </div>
       <p class="error-message" *ngIf="logsUnavailable" role="alert">
         Could not load application logs.
       </p>
-      <ol class="log-list" *ngIf="!logsUnavailable && applicationLogs.length > 0">
-        <li *ngFor="let entry of applicationLogs" [class.log-error]="entry.level === 'ERROR'">
+      <div class="log-filters" *ngIf="!logsUnavailable">
+        <label>
+          Level
+          <select [(ngModel)]="logLevelFilter">
+            <option value="ALL">All levels</option>
+            <option value="DEBUG">Debug</option>
+            <option value="INFO">Info</option>
+            <option value="WARNING">Warning</option>
+            <option value="ERROR">Error</option>
+          </select>
+        </label>
+        <label>
+          Category
+          <select [(ngModel)]="logCategoryFilter">
+            <option value="ALL">All categories</option>
+            <option *ngFor="let category of availableLogCategories" [value]="category">
+              {{ category | titlecase }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <ol class="log-list" *ngIf="!logsUnavailable && filteredApplicationLogs.length > 0">
+        <li *ngFor="let entry of filteredApplicationLogs"
+            [ngClass]="'log-' + entry.level.toLowerCase()">
           <time>{{ entry.timestamp | date:'short' }}</time>
           <strong>{{ entry.level }}</strong>
-          <span class="log-source">{{ entry.logger }}</span>
+          <span class="log-source"><span class="log-category">[{{ entry.category }}]</span> {{ entry.logger }}</span>
           <span class="log-message">{{ entry.message }}</span>
         </li>
       </ol>
-      <p class="empty-state" *ngIf="!logsUnavailable && applicationLogs.length === 0">
-        No application log entries yet.
+      <p class="empty-state" *ngIf="!logsUnavailable && filteredApplicationLogs.length === 0">
+        No log entries match the selected filters.
       </p>
     </section>
 

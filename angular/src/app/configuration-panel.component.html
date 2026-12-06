@@ -98,10 +98,45 @@
           </label>
         </div>
 
+        <section class="display-property-help" *ngIf="category.id === 'displays'">
+          <div class="display-property-help-heading">
+            <p>Use <code>{{ '{' }}{{ '{' }} property_name {{ '}' }}{{ '}' }}</code> in the display text format.</p>
+            <button type="button" class="secondary-button"
+                    [attr.aria-expanded]="displayPropertiesVisibleFor === device"
+                    [attr.aria-controls]="'display-properties-' + deviceIndex"
+                    (click)="toggleDisplayProperties(device)">
+              {{ displayPropertiesVisibleFor === device ? 'Hide available properties' : 'Show available properties and values' }}
+            </button>
+          </div>
+          <div class="display-property-list" *ngIf="displayPropertiesVisibleFor === device"
+               [id]="'display-properties-' + deviceIndex">
+            <div class="display-property-list-heading">
+              <h4>Current display properties</h4>
+              <button type="button" class="secondary-button" (click)="refreshDisplayProperties()"
+                      [disabled]="displayPropertiesLoading">
+                {{ displayPropertiesLoading ? 'Refreshing…' : 'Refresh values' }}
+              </button>
+            </div>
+            <p class="empty-state" *ngIf="displayPropertiesLoading">Loading current properties…</p>
+            <p class="display-property-error" *ngIf="displayPropertiesError" role="alert">
+              {{ displayPropertiesError }}
+            </p>
+            <p class="empty-state"
+               *ngIf="!displayPropertiesLoading && !displayPropertiesError && displayProperties.length === 0">
+              No live properties are available yet.
+            </p>
+            <div class="display-property-row" *ngFor="let property of displayProperties">
+              <code>{{ property.name }}</code>
+              <span>{{ property.value }}</span>
+            </div>
+          </div>
+        </section>
+
         <div class="gpio-channels" *ngIf="category.id === 'gpio'">
           <div class="gpio-channel-heading">
             <h4>Channels</h4>
-            <button type="button" class="secondary-button" (click)="addGpioPin(device)">
+            <button type="button" class="secondary-button" (click)="addGpioPin(device)"
+                    [disabled]="!hasAvailableGpioHardwarePin(device)">
               Add channel
             </button>
           </div>
@@ -109,9 +144,13 @@
           <div class="gpio-channel" *ngFor="let pin of device.pins; let pinIndex = index">
             <label>
               Hardware pin
-              <input type="text" [(ngModel)]="pin.pin" [ngModelOptions]="{standalone: true}"
-                     [placeholder]="device.type === 'mcp23017' ? 'GPA0' : 'D5'"
-                     (ngModelChange)="message = ''">
+              <select [(ngModel)]="pin.pin" [ngModelOptions]="{standalone: true}"
+                      (ngModelChange)="message = ''">
+                <option *ngFor="let hardwarePin of availableGpioHardwarePins(device, pin)"
+                        [value]="hardwarePin">
+                  {{ hardwarePin.toUpperCase() }}
+                </option>
+              </select>
             </label>
             <label>
               Signal identifier

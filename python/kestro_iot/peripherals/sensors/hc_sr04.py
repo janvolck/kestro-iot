@@ -1,8 +1,11 @@
 import board
 import adafruit_hcsr04
+import logging
 
 from .base_distancesensor import BaseDistanceSensor
 from configparser import ConfigParser
+
+logger = logging.getLogger(__name__)
 
 
 class HcSr04(BaseDistanceSensor):
@@ -24,6 +27,7 @@ class HcSr04(BaseDistanceSensor):
 
     async def refresh(self):
         if self._hcsr04:
+            logger.debug("Reading HC-SR04 sensor %s", self.id)
             try:
                 distance = self._hcsr04.distance
 
@@ -31,7 +35,7 @@ class HcSr04(BaseDistanceSensor):
                     self.distance = distance
                     self._publish_status_changed(self.status())
 
-            except RuntimeError:
-                pass
+            except RuntimeError as error:
+                logger.warning("HC-SR04 sensor %s read failed: %s", self.id, error)
             except Exception:
-                pass
+                logger.warning("Unexpected HC-SR04 sensor %s read failure", self.id, exc_info=True)

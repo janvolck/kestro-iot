@@ -1,10 +1,13 @@
 from configparser import ConfigParser
+import logging
 from typing import Optional
 
 import board
 import digitalio
 
 from .base_gpio import BaseGpio
+
+logger = logging.getLogger(__name__)
 
 
 class BoardGpio(BaseGpio):
@@ -139,8 +142,11 @@ class BoardGpio(BaseGpio):
                 known_state = self.__pin_states[gpio_id]
 
             if known_state != current_state:
-                print(
-                    f"""Pin number: {pin} mapped to {gpio_id} changed to value {current_state}"""
+                logger.debug(
+                    "Board GPIO pin %s mapped to %s changed to %s",
+                    pin,
+                    gpio_id,
+                    current_state,
                 )
                 self.__pin_states[gpio_id] = current_state
                 status_changed = True

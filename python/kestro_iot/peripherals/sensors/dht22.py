@@ -1,9 +1,12 @@
 import board
 import adafruit_dht
+import logging
 
 from .base_temperaturesensor import BaseTemperatureSensor
 from .base_humiditysensor import BaseHumiditySensor
 from configparser import ConfigParser
+
+logger = logging.getLogger(__name__)
 
 
 class Dht22(BaseTemperatureSensor, BaseHumiditySensor):
@@ -28,6 +31,7 @@ class Dht22(BaseTemperatureSensor, BaseHumiditySensor):
 
     async def refresh(self):
         if self._dht22:
+            logger.debug("Reading DHT22 sensor %s", self.id)
             try:
                 temperature = self._dht22.temperature
                 humidity = self._dht22.humidity
@@ -44,7 +48,7 @@ class Dht22(BaseTemperatureSensor, BaseHumiditySensor):
 
                     self._publish_status_changed(self.status())
 
-            except RuntimeError:
-                pass
+            except RuntimeError as error:
+                logger.warning("DHT22 sensor %s read failed: %s", self.id, error)
             except Exception:
-                pass
+                logger.warning("Unexpected DHT22 sensor %s read failure", self.id, exc_info=True)

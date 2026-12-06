@@ -87,6 +87,45 @@ describe('AppComponent', () => {
     fixture.destroy();
   });
 
+  it('filters log entries by severity and category', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    component.applicationLogs = [
+      {
+        timestamp: '2026-12-06T15:00:00+01:00',
+        level: 'DEBUG',
+        category: 'gpio',
+        logger: 'kestro_iot.peripherals.gpio',
+        message: 'refresh started'
+      },
+      {
+        timestamp: '2026-12-06T15:00:01+01:00',
+        level: 'INFO',
+        category: 'gpio',
+        logger: 'kestro_iot.peripherals.gpio',
+        message: 'pin changed'
+      },
+      {
+        timestamp: '2026-12-06T15:00:02+01:00',
+        level: 'WARNING',
+        category: 'network',
+        logger: 'kestro_iot.network',
+        message: 'network refresh failed'
+      }
+    ];
+
+    component.logLevelFilter = 'INFO';
+    expect(component.filteredApplicationLogs.map((entry) => entry.message))
+      .toEqual(['pin changed']);
+
+    component.logLevelFilter = 'ALL';
+    component.logCategoryFilter = 'network';
+    expect(component.filteredApplicationLogs.map((entry) => entry.message))
+      .toEqual(['network refresh failed']);
+    expect(component.availableLogCategories).toEqual(['gpio', 'network']);
+    fixture.destroy();
+  });
+
   it('shows application health, configured devices, and live readings', fakeAsync(() => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();

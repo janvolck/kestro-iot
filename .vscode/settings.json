@@ -1,11 +1,7 @@
 {
     "rest-client.environmentVariables": {
-        "odroid-debug": {
-            "host": "192.168.100.54",
-            "port": "5000"
-        },
-        "odroid-prod": {
-            "host": "192.168.100.54",
+        "odroid": {
+            "host": "192.168.100.74",
             "port": "8080"
         },
         "rpi4-mancave": {

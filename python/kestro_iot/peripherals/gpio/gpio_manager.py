@@ -1,4 +1,5 @@
 from configparser import ConfigParser
+import logging
 
 from .base_gpio import (
     BaseGpio,
@@ -7,6 +8,9 @@ from .base_gpio import (
     GpioStatusChangedEvent,
     GpioPinStateChangedEvent,
 )
+
+logger = logging.getLogger(__name__)
+
 
 class GpioManager:
 
@@ -130,6 +134,7 @@ class GpioManager:
         return pinFound
 
     def enable(self, pin):
+        logger.debug("Enabling GPIO signal %s", pin)
         pinFound = False
 
         for device in self._devices.values():
@@ -141,6 +146,7 @@ class GpioManager:
             raise ValueError(f"""pin {pin} not found""")
 
     def disable(self, pin):
+        logger.debug("Disabling GPIO signal %s", pin)
         pinFound = False
 
         for device in self._devices.values():
@@ -152,6 +158,7 @@ class GpioManager:
             raise ValueError(f"""pin {pin} not found""")
 
     def toggle(self, pin):
+        logger.debug("Toggling GPIO signal %s", pin)
         pinFound = False
 
         for device in self._devices.values():
@@ -163,6 +170,7 @@ class GpioManager:
             raise ValueError(f"""pin {pin} not found""")
 
     def push(self, pin):
+        logger.debug("Pushing GPIO signal %s", pin)
         pinFound = False
 
         for device in self._devices.values():

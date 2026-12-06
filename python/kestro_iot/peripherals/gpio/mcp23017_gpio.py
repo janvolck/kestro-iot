@@ -1,3 +1,4 @@
+import logging
 import board
 import digitalio
 
@@ -6,6 +7,8 @@ from adafruit_mcp230xx.digital_inout import DigitalInOut
 from configparser import ConfigParser
 from typing import Optional
 from .base_gpio import BaseGpio
+
+logger = logging.getLogger(__name__)
 
 
 class Mcp23017Gpio(BaseGpio):
@@ -86,6 +89,8 @@ class Mcp23017Gpio(BaseGpio):
             if gpio_mode:
                 if "input" == gpio_mode or "pulses" == gpio_mode:
                     input_interrupts |= 1 << pin
+                    if gpio_state is None:
+                        gpio_state = digitalio.Pull.UP
                     mcp_pin.switch_to_input(pull=gpio_state)
                     self._inputs[gpio_id] = mcp_pin.value
                     self.__pins[gpio_id] = mcp_pin
@@ -184,8 +189,11 @@ class Mcp23017Gpio(BaseGpio):
                 current_state = not current_state
 
             if known_state != current_state:
-                print(
-                    f"""Pin number: {pin} mapped to {gpio_id} changed to value {current_state}"""
+                logger.debug(
+                    "MCP23017 pin %s mapped to %s changed to %s",
+                    pin,
+                    gpio_id,
+                    current_state,
                 )
                 self.__pin_states[gpio_id] = current_state
                 status_changed = True

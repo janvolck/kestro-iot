@@ -1,3 +1,4 @@
+import logging
 from flask import (
     Blueprint, jsonify, Response
 )
@@ -10,6 +11,7 @@ from ..admin_auth import require_service_user_session
 
 api = Blueprint('kestro', __name__, url_prefix='/api/kestro')
 DEVICE_TREE_MODEL_PATH = Path('/proc/device-tree/model')
+logger = logging.getLogger(__name__)
 
 
 def read_device_model() -> Optional[str]:
@@ -36,6 +38,7 @@ def restart() -> Response:
     auth_error = require_service_user_session()
     if auth_error is not None:
         return auth_error
+    logger.info("Application restart requested by an administrator")
 
     def stop_process() -> None:
         # Use a non-zero exit so systemd restarts the service. The short delay

@@ -1,5 +1,6 @@
 import os
 import secrets
+import logging
 from configparser import ConfigParser
 from datetime import timedelta
 
@@ -16,11 +17,14 @@ from .configuration.configuration_service import ConfigurationService
 from .peripherals.peripheral_service import PeripheralService
 from .mqtt.mqtt_service import MqttService
 
+logger = logging.getLogger(__name__)
+
 
 def create_app():
     config_path = os.getenv("KESTRO_CONFIG", "kestro.ini")
 
     configure_application_logging()
+    logger.info("Starting Kestro IoT application")
 
     network_service = NetworkService()
     network_config = ConfigParser()
@@ -50,4 +54,5 @@ def create_app():
     webserver.add_controller(configuration_controller.api)
     webserver.add_controller(peripherals_controller.api)
 
+    logger.info("Kestro IoT application initialization completed")
     return webserver.app

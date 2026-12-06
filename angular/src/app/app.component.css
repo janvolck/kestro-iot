@@ -79,11 +79,11 @@ h1 { margin-bottom: 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04
 .pinout-note { margin: 14px 0 0; }
 .pinout-sources { margin: 7px 0 0; }
 .pinout-sources a { color: var(--accent-text); }
+.log-filters { display: flex; gap: 12px; }
 .log-list { max-height: 360px; overflow: auto; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); list-style: none; }
 .log-list li { display: grid; grid-template-columns: 132px 54px minmax(110px, 1fr) 2fr; gap: 10px; align-items: start; padding: 10px 12px; border-bottom: 1px solid var(--divider); font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .log-list li:last-child { border-bottom: 0; }
 .log-list time, .log-source { color: var(--text-subtle); }
-.log-list strong { color: var(--accent-text); }
 .log-list .log-error strong { color: var(--danger); }
 .log-list .log-error { background: var(--danger-background); }
 .log-message { overflow-wrap: anywhere; white-space: pre-wrap; }

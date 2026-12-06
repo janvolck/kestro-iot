@@ -1,8 +1,11 @@
 from __future__ import annotations
 from configparser import ConfigParser
 from concurrent.futures import ThreadPoolExecutor
+import logging
 
 import time
+
+logger = logging.getLogger(__name__)
 
 
 class BaseGpio:
@@ -105,12 +108,13 @@ class BaseGpio:
         return value
 
     def _background_push(self, id: str, delay: float):
+        logger.debug("Starting GPIO push pulse for %s (%s seconds)", id, delay)
         try:
             self.toggle(id)
             time.sleep(delay)
             self.toggle(id)
-        except Exception as e:
-            print(f"Error during push operation for pin {id}: {e}")
+        except Exception:
+            logger.warning("GPIO push pulse failed for %s", id, exc_info=True)
 
 
 class GpioStatusChangedEvent:

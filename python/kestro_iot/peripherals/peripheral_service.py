@@ -3,7 +3,7 @@ import asyncio
 import logging
 
 from configparser import ConfigParser
-from threading import Thread
+from threading import Lock, Thread
 from ..network import NetworkService
 from .display.display_manager import DisplayManager
 from .gpio.gpio_manager import GpioManager
@@ -26,6 +26,7 @@ class PeripheralService:
         self.__log.debug("PeripheralService created")
 
         self._display_properties: dict[str, str] = {}
+        self._display_properties_lock = Lock()
         self._tasks = []
         self._hardware_permission_errors: set[str] = set()
         self._sensor_status_changed_observers: list[SensorStatusChangedSubscriber] = []
@@ -46,8 +47,7 @@ class PeripheralService:
         self._worker = Thread(target=self._do_work)
 
     def load_config(self, config_path: str):
-
-        self.__log.debug(f"PeripheralService loading config from {config_path}")
+        self.__log.debug("Loading peripheral configuration from %s", config_path)
 
         config = ConfigParser()
         config.read(config_path)
@@ -57,9 +57,17 @@ class PeripheralService:
             ("Sensors", self._sensors),
         ):
             try:
+                self.__log.debug("Initializing %s devices", label)
                 manager.load_config(config)
             except PermissionError as error:
                 self._record_hardware_permission_error(label, error)
+
+        self.__log.info(
+            "Peripheral configuration loaded: GPIO=%d sensors=%d displays=%d",
+            len(self._gpio.configured_devices()),
+            len(self._sensors.configured_devices()),
+            len(self._displays.configured_devices()),
+        )
 
     def hardware_permission_errors(self) -> list[str]:
         return sorted(self._hardware_permission_errors)
@@ -67,12 +75,22 @@ class PeripheralService:
     def _record_hardware_permission_error(
         self, subsystem: str, error: PermissionError
     ) -> None:
+        if subsystem in self._hardware_permission_errors:
+            self.__log.debug(
+                "Still waiting for %s hardware access: %s",
+                subsystem,
+                error,
+                extra={"category": subsystem.lower()},
+            )
+            return
+
         self._hardware_permission_errors.add(subsystem)
-        self.__log.error(
+        self.__log.warning(
             "Permission denied while accessing %s hardware: %s",
             subsystem,
             error,
             exc_info=True,
+            extra={"category": subsystem.lower()},
         )
 
     def subscribe_to_sensor_status_changed(
@@ -108,9 +126,30 @@ class PeripheralService:
             self._pin_state_changed_observers.remove(observer)
 
     def update_display_property(self, key: str, value):
-        self._display_properties[key] = value
+        with self._display_properties_lock:
+            previous_value = self._display_properties.get(key)
+            changed = previous_value != value
+            self._display_properties[key] = value
+        if changed:
+            self.__log.info(
+                "Display property %s changed from %r to %r",
+                key,
+                previous_value,
+                value,
+            )
+        else:
+            self.__log.debug("Display property %s refreshed without a change", key)
+
+    def display_properties(self) -> dict[str, str]:
+        with self._display_properties_lock:
+            properties = self._display_properties.copy()
+        return {
+            key.replace(".", "_"): value
+            for key, value in properties.items()
+        }
 
     async def abort(self):
+        self.__log.info("Stopping peripheral refresh worker")
         self._aborted = True
 
     def displays(self) -> DisplayManager:
@@ -124,9 +163,11 @@ class PeripheralService:
 
     def start(self):
         if not self._aborted:
+            self.__log.info("Starting peripheral refresh worker thread")
             self._worker.start()
 
     def _do_work(self):
+        self.__log.info("Starting peripheral refresh worker")
         loop = asyncio.new_event_loop()
         self._tasks.append(loop.create_task(self._refresh_network()))
         self._tasks.append(loop.create_task(self._refresh_gpio()))
@@ -138,6 +179,10 @@ class PeripheralService:
     async def _refresh_network(self):
         while not self._aborted:
             try:
+                self.__log.debug(
+                    "Refreshing network state",
+                    extra={"category": "network"},
+                )
                 await self._network_service.refresh()
 
                 addresses = self._network_service.addresses()
@@ -168,76 +213,114 @@ class PeripheralService:
                         self.update_display_property("local_address", addr)
 
             except RuntimeError as e:
-                self.__log.error(
-                    "PeripheralService failed to refresh network:" + str(e)
+                self.__log.warning(
+                    "PeripheralService failed to refresh network: %s",
+                    e,
+                    exc_info=True,
+                    extra={"category": "network"},
                 )
-                pass
             except Exception as e:
-                self.__log.error(
-                    "PeripheralService failed to refresh network:" + str(e)
+                self.__log.warning(
+                    "PeripheralService failed to refresh network: %s",
+                    e,
+                    exc_info=True,
+                    extra={"category": "network"},
                 )
-                pass
 
             await asyncio.sleep(5.0)
 
     async def _refresh_gpio(self):
         while not self._aborted:
             try:
+                self.__log.debug(
+                    "Refreshing GPIO devices",
+                    extra={"category": "gpio"},
+                )
                 await self._gpio.refresh()
 
             except PermissionError as e:
                 self._record_hardware_permission_error("GPIO", e)
             except RuntimeError as e:
-                self.__log.error("PeripheralService failed to refresh GPIOs:" + str(e))
-                pass
+                self.__log.warning(
+                    "PeripheralService failed to refresh GPIOs: %s",
+                    e,
+                    exc_info=True,
+                    extra={"category": "gpio"},
+                )
             except Exception as e:
-                self.__log.error("PeripheralService failed to refresh GPIOs:" + str(e))
-                pass
+                self.__log.warning(
+                    "PeripheralService failed to refresh GPIOs: %s",
+                    e,
+                    exc_info=True,
+                    extra={"category": "gpio"},
+                )
 
             await asyncio.sleep(0.1)
 
     async def _refresh_sensors(self):
         while not self._aborted:
             try:
+                self.__log.debug(
+                    "Refreshing sensor devices",
+                    extra={"category": "sensors"},
+                )
                 await self._sensors.refresh()
 
             except PermissionError as e:
                 self._record_hardware_permission_error("Sensors", e)
             except RuntimeError as e:
-                self.__log.error(
-                    "PeripheralService failed to refresh sensors:" + str(e)
+                self.__log.warning(
+                    "PeripheralService failed to refresh sensors: %s",
+                    e,
+                    exc_info=True,
+                    extra={"category": "sensors"},
                 )
-                pass
             except Exception as e:
-                self.__log.error(
-                    "PeripheralService failed to refresh sensors:" + str(e)
+                self.__log.warning(
+                    "PeripheralService failed to refresh sensors: %s",
+                    e,
+                    exc_info=True,
+                    extra={"category": "sensors"},
                 )
-                pass
 
             await asyncio.sleep(1.0)
 
     async def _refresh_displays(self):
         while not self._aborted:
             try:
+                self.__log.debug(
+                    "Refreshing display devices",
+                    extra={"category": "displays"},
+                )
                 await self._displays.refresh(self._display_properties)
 
             except PermissionError as e:
                 self._record_hardware_permission_error("Displays", e)
             except RuntimeError as e:
-                self.__log.error(
-                    "PeripheralService failed to refresh displays:" + str(e)
+                self.__log.warning(
+                    "PeripheralService failed to refresh displays: %s",
+                    e,
+                    exc_info=True,
+                    extra={"category": "displays"},
                 )
-                pass
             except Exception as e:
-                self.__log.error(
-                    "PeripheralService failed to refresh displays:" + str(e)
+                self.__log.warning(
+                    "PeripheralService failed to refresh displays: %s",
+                    e,
+                    exc_info=True,
+                    extra={"category": "displays"},
                 )
-                pass
 
             await asyncio.sleep(1.0)
 
     def _on_sensor_status_changed(self, event: SensorStatusChangedEvent) -> None:
         if event:
+            self.__log.info(
+                "Sensor %s state changed: %r",
+                event.id,
+                event.status,
+                extra={"category": "sensors"},
+            )
             property_name = f"{event}.{event.id}"
             self.update_display_property(property_name, event.status)
 
@@ -246,12 +329,23 @@ class PeripheralService:
 
     def _on_gpio_status_changed(self, event: GpioStatusChangedEvent) -> None:
         if event:
+            self.__log.info(
+                "GPIO state changed: %r",
+                event.status,
+                extra={"category": "gpio"},
+            )
             for observer in self._gpio_status_changed_observers:
                 observer(event)
 
     def _on_pin_state_changed(self, event: GpioPinStateChangedEvent) -> None:
 
         if event:
+            self.__log.info(
+                "GPIO signal %s changed to %r",
+                event.id,
+                event.status,
+                extra={"category": "gpio"},
+            )
             self.update_display_property(event.id, event.status)
 
             for observer in self._pin_state_changed_observers:

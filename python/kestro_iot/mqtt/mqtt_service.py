@@ -103,7 +103,7 @@ class MqttService:
     def _mqtt_on_connect(
         self, client: mqtt.Client, _userdata, _flags, reason_code, _properties
     ):
-        self.__log.debug(f"Connected with result code {reason_code}")
+        self.__log.info("MQTT connected with result code %s", reason_code)
 
         # subscribe to all topics
         for topic in self._mqtt_topic_to_property.keys():
@@ -145,7 +145,7 @@ class MqttService:
             client.publish(topic, payload, retain=True)
 
     def _mqtt_on_connect_fail(self, _client: mqtt.Client, _userdata):
-        self.__log.debug(f"Connect failed")
+        self.__log.warning("MQTT connection attempt failed")
 
     def _mqtt_on_disconnect(
         self,
@@ -155,12 +155,12 @@ class MqttService:
         reason_code,
         _properties,
     ):
-        self.__log.debug(f"Disconnected with result code {reason_code}")
+        self.__log.info("MQTT disconnected with result code %s", reason_code)
 
     def _mqtt_on_message(
         self, _client: mqtt.Client, _userdata, message: mqtt.MQTTMessage
     ):
-        self.__log.debug(f"New message received {message.topic}:{message.payload}")
+        self.__log.debug("MQTT message received on topic %s", message.topic)
 
         # check if the message is linked to a display property
         if message.topic in self._mqtt_topic_to_property:
@@ -189,12 +189,14 @@ class MqttService:
         if self._mqtt and len(key) > 0:
             topic = self._property_to_topic(key)
             if topic:
+                self.__log.debug("Publishing MQTT property %s to %s", key, topic)
                 self._mqtt.publish(topic, value)
 
     def _mqtt_publish_state(self, key: str, value):
         if self._mqtt and len(key) > 0:
             topic = self._state_to_topic(key)
             if topic:
+                self.__log.debug("Publishing MQTT state %s to %s", key, topic)
                 self._mqtt.publish(topic, "on" if value else "off", retain=True)
 
     def _property_to_topic(self, key: str):

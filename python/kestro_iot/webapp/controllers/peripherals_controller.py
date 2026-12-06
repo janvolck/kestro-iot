@@ -81,6 +81,16 @@ def displays_status() -> Response:
     return jsonify(service.displays().status())
 
 
+@api.route("/display-properties")
+def display_properties() -> Response:
+    auth_error = require_service_user_session()
+    if auth_error is not None:
+        return auth_error
+
+    service = _get_peripheral_service()
+    return jsonify(service.display_properties())
+
+
 @api.route("/summary")
 def peripherals_summary() -> Response:
     service = _get_peripheral_service()
@@ -108,7 +118,8 @@ def application_logs_raw() -> Response:
 
     entries = get_application_logs()
     content = "\n".join(
-        f"{entry['timestamp']} {entry['level']} {entry['logger']}: {entry['message']}"
+        f"{entry['timestamp']} {entry['level']} [{entry['category']}] "
+        f"{entry['logger']}: {entry['message']}"
         for entry in entries
     )
     if not content:

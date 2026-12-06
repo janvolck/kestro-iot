@@ -54,6 +54,19 @@ export class ConfigurationPanelComponent implements OnInit {
   saving = false;
   message = '';
   messageIsError = false;
+  displayPropertiesVisibleFor: PeripheralDeviceConfiguration | null = null;
+  displayPropertiesLoading = false;
+  displayPropertiesError = '';
+  displayProperties: { name: string; value: string }[] = [];
+
+  private readonly boardGpioHardwarePins = Array.from(
+    { length: 128 },
+    (_, index) => `d${index + 1}`
+  );
+  private readonly mcp23017HardwarePins = [
+    ...Array.from({ length: 8 }, (_, index) => `gpa${index}`),
+    ...Array.from({ length: 8 }, (_, index) => `gpb${index}`)
+  ];
 
   readonly deviceTypes: Record<ConfigurationCategoryId, { value: string; label: string }[]> = {
     gpio: [
@@ -126,6 +139,36 @@ export class ConfigurationPanelComponent implements OnInit {
 
   requestPinout(type: string): void {
     this.pinoutRequested.emit(type);
+  }
+
+  toggleDisplayProperties(device: PeripheralDeviceConfiguration): void {
+    if (this.displayPropertiesVisibleFor === device) {
+      this.displayPropertiesVisibleFor = null;
+      return;
+    }
+
+    this.displayPropertiesVisibleFor = device;
+    this.refreshDisplayProperties();
+  }
+
+  refreshDisplayProperties(): void {
+    this.displayPropertiesLoading = true;
+    this.displayPropertiesError = '';
+    this.http.get<Record<string, string>>('/api/kestro/peripherals/display-properties').subscribe({
+      next: (properties) => {
+        this.displayProperties = Object.entries(properties)
+          .map(([name, value]) => ({ name, value }))
+          .sort((left, right) => left.name.localeCompare(right.name));
+        this.displayPropertiesLoading = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.displayPropertiesLoading = false;
+        this.displayPropertiesError = 'Could not load current display properties.';
+        if (error.status === 401) {
+          this.sessionExpired.emit();
+        }
+      }
+    });
   }
 
   removeDevice(category: ConfigurationCategory, index: number): void {
@@ -231,11 +274,8 @@ export class ConfigurationPanelComponent implements OnInit {
   addGpioPin(device: PeripheralDeviceConfiguration): void {
     device.pins ??= [];
     const candidates = device.type === 'mcp23017'
-      ? [
-          ...Array.from({ length: 8 }, (_, index) => `gpa${index}`),
-          ...Array.from({ length: 8 }, (_, index) => `gpb${index}`)
-        ]
-      : Array.from({ length: 128 }, (_, index) => `d${index + 1}`);
+      ? this.mcp23017HardwarePins
+      : this.boardGpioHardwarePins;
     const usedPins = new Set(device.pins.map((pin) => pin.pin.toLowerCase()));
     const hardwarePin = candidates.find((candidate) => !usedPins.has(candidate)) ?? '';
     device.pins.push({
@@ -249,6 +289,36 @@ export class ConfigurationPanelComponent implements OnInit {
   removeGpioPin(device: PeripheralDeviceConfiguration, index: number): void {
     device.pins?.splice(index, 1);
     this.message = '';
+  }
+
+  availableGpioHardwarePins(
+    device: PeripheralDeviceConfiguration,
+    pin: GpioPinConfiguration
+  ): string[] {
+    const candidates = device.type === 'mcp23017'
+      ? this.mcp23017HardwarePins
+      : this.boardGpioHardwarePins;
+    const currentPin = pin.pin.toLowerCase();
+    const usedPins = new Set(
+      device.pins
+        ?.filter((configuredPin) => configuredPin !== pin)
+        .map((configuredPin) => configuredPin.pin.toLowerCase())
+    );
+    const availablePins = candidates.filter(
+      (candidate) => !usedPins.has(candidate) || candidate === currentPin
+    );
+    if (currentPin && !candidates.includes(currentPin)) {
+      availablePins.unshift(currentPin);
+    }
+    return availablePins;
+  }
+
+  hasAvailableGpioHardwarePin(device: PeripheralDeviceConfiguration): boolean {
+    const candidates = device.type === 'mcp23017'
+      ? this.mcp23017HardwarePins
+      : this.boardGpioHardwarePins;
+    const usedPins = new Set(device.pins?.map((pin) => pin.pin.toLowerCase()));
+    return candidates.some((candidate) => !usedPins.has(candidate));
   }
 
   setPinBoolean(pin: GpioPinConfiguration, setting: 'value' | 'invert_value', event: Event): void {
