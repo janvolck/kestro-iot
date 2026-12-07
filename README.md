@@ -8,17 +8,26 @@ saved in this browser; Follow system tracks the device's color-scheme setting.
 Run `./14_update_target.sh user@target-host` from the development host to build
 the frontend and Python package, then install the package and apply the target
 system setup over SSH. The target SSH user must be the same account that runs
-`kestro-iot.service` and must have sudo access. The service is restarted after
-the update completes.
+`kestro-iot.service`; sudo access is needed for initial or incomplete system
+setup.
 
 Alternatively, run `./14_update_target.sh` on the target from the repository
 mounted at `$HOME/host`. This builds the Angular frontend, installs the updated
-Python package, reapplies the target system setup, and restarts the service.
+Python package, applies system setup if needed, and restarts the service.
 The target-side build requires Node.js/npm and the Angular dependencies in
 `angular/node_modules`. Dependencies are restored from the lockfile when they
 are missing or for a different CPU architecture; the native build binary is
 staged outside the repository to support no-exec mounts. If Node.js/npm are
 unavailable, run the SSH form from the development host instead.
+Each successful `02_build.sh` run increments `build/build-number.txt`; the
+dashboard shows the deployed build number next to the application version.
+
+When the existing system setup is healthy, the update installs into the user's
+home-directory Python environment and signals the running service process.
+systemd then restarts the application without a sudo prompt.
+System setup is versioned in `11_setup_target.sh`; increment
+`system_setup_version` when adding or changing privileged system dependencies.
+The installed version is recorded under `~/.kestro/`.
 
 ## Network connection administration
 
@@ -32,8 +41,12 @@ NetworkManager system-connection modification action. Passwordless sudo is not
 accepted for dashboard login. An HTTP-only signed session cookie keeps the
 dashboard login across page reloads and expires after 30 minutes.
 
-The login sends the system password to the service. It is not encrypted over
-HTTP, so use a trusted network or place the service behind HTTPS or a VPN.
+In admin mode, use Add connection to create a Wi-Fi or Ethernet profile.
+Wi-Fi profiles accept an SSID and an optional password (leave it blank for an
+open network); new profiles use automatic IPv4 configuration.
+
+The login and Wi-Fi passwords are sent to the service. They are not encrypted
+over HTTP, so use a trusted network or place the service behind HTTPS or a VPN.
 
 ## Peripheral configuration
 

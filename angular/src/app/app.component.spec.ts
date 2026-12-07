@@ -220,6 +220,7 @@ describe('AppComponent', () => {
     httpMock.expectOne('/api/kestro/status').flush({
       version: '1.0',
       status: 'Running',
+      build_number: 27,
       device_model: 'Hardkernel ODROID-C4'
     });
     httpMock.expectOne('/api/kestro/peripherals/summary').flush({
@@ -286,6 +287,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.health-card strong')?.textContent).toContain('Online');
+    expect(compiled.querySelector('.health-detail')?.textContent).toContain('Build #27');
     expect(compiled.querySelector('.device-model')?.textContent).toContain('Hardkernel ODROID-C4');
     expect(compiled.querySelector('.module-card h3')?.textContent).toContain('GPIO');
     expect(compiled.textContent).toContain('room.temperature');
@@ -543,4 +545,63 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('.logs-raw-link')).not.toBeNull();
     fixture.destroy();
   }));
+
+  it('creates Wi-Fi connections with credentials and clears the password on success', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    component.networkAdminAuthorized = true;
+    component.startNetworkConnectionCreation();
+    component.selectedNetworkConnection!.id = 'Home Wi-Fi';
+    component.networkNewSsid = 'Home';
+    component.networkNewPassword = 'secure-password';
+
+    component.saveNetworkConnection();
+
+    const request = httpMock.expectOne('/api/kestro/network');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      type: 'wifi',
+      id: 'Home Wi-Fi',
+      interface_name: '',
+      autoconnect: true,
+      ssid: 'Home',
+      password: 'secure-password'
+    });
+    request.flush({
+      path: '/org/freedesktop/NetworkManager/Settings/2',
+      active: false,
+      id: 'Home Wi-Fi',
+      uuid: 'new-uuid',
+      type: '802-11-wireless',
+      interface_name: '',
+      autoconnect: true,
+      ipv4_method: 'auto'
+    });
+
+    expect(component.networkCreating).toBeFalse();
+    expect(component.networkNewPassword).toBe('');
+    expect(component.selectedNetworkConnection?.uuid).toBe('new-uuid');
+    expect(component.networkSaveMessage).toBe('Connection created');
+    fixture.destroy();
+  });
+
+  it('shows server creation errors and re-enables the create action', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    component.networkAdminAuthorized = true;
+    component.startNetworkConnectionCreation();
+    component.networkNewSsid = 'Home';
+    component.networkNewPassword = 'secure-password';
+
+    component.saveNetworkConnection();
+    httpMock.expectOne('/api/kestro/network').flush(
+      { error: 'Could not create connection: NetworkManager permission denied' },
+      { status: 503, statusText: 'Service Unavailable' }
+    );
+
+    expect(component.networkSaving).toBeFalse();
+    expect(component.networkSaveMessage)
+      .toContain('NetworkManager permission denied');
+    fixture.destroy();
+  });
 });

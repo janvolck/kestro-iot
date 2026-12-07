@@ -1,3 +1,8 @@
+import uuid
+import logging
+from configparser import ConfigParser
+from typing import Any, Dict, List, Tuple
+
 import sdbus
 from sdbus_async.networkmanager import (
     ActiveConnection,
@@ -8,10 +13,6 @@ from sdbus_async.networkmanager import (
     NetworkConnectionSettings,
     NetworkManagerSettings,
 )
-import logging
-
-from typing import Any, Dict, List, Tuple
-from configparser import ConfigParser
 
 
 NetworkManagerAddressData = List[Dict[str, Tuple[str, Any]]]
@@ -185,6 +186,70 @@ class NetworkService:
             connection = NetworkConnectionSettings(path, dbus)
             await connection.delete()
             self.__log.info("Deleted NetworkManager connection %s", uuid)
+        finally:
+            dbus.close()
+
+    async def create_connection(
+        self,
+        connection_type: str,
+        connection_name: str,
+        interface_name: str,
+        autoconnect: bool,
+        ssid: str = "",
+        password: str = "",
+    ) -> Dict[str, Any]:
+        if connection_type not in ("wifi", "ethernet"):
+            raise ValueError("Connection type must be Wi-Fi or Ethernet")
+        if connection_type == "wifi" and not ssid:
+            raise ValueError("Wi-Fi SSID is required")
+
+        self.__log.debug("Creating NetworkManager %s connection", connection_type)
+        profile_uuid = str(uuid.uuid4())
+        network_type = "802-11-wireless" if connection_type == "wifi" else "802-3-ethernet"
+        name = connection_name or ssid or "Wired connection"
+        connection_settings: Dict[str, Tuple[str, Any]] = {
+            "id": ("s", name),
+            "uuid": ("s", profile_uuid),
+            "type": ("s", network_type),
+            "autoconnect": ("b", autoconnect),
+        }
+        if interface_name:
+            connection_settings["interface-name"] = ("s", interface_name)
+
+        profile: Dict[str, Dict[str, Tuple[str, Any]]] = {
+            "connection": connection_settings,
+            "ipv4": {"method": ("s", "auto")},
+            "ipv6": {"method": ("s", "auto")},
+        }
+        if connection_type == "wifi":
+            profile["802-11-wireless"] = {
+                "ssid": ("ay", ssid.encode("utf-8")),
+                "mode": ("s", "infrastructure"),
+            }
+            if password:
+                connection_settings["security"] = ("s", "802-11-wireless-security")
+                profile["802-11-wireless-security"] = {
+                    "key-mgmt": ("s", "wpa-psk"),
+                    "psk": ("s", password),
+                }
+        else:
+            profile["802-3-ethernet"] = {}
+
+        dbus = sdbus.sd_bus_open_system()
+        try:
+            settings = NetworkManagerSettings(dbus)
+            path = await settings.add_connection(profile)
+            self.__log.info("Created NetworkManager connection %s", profile_uuid)
+            return {
+                "path": path,
+                "active": False,
+                "id": name,
+                "uuid": profile_uuid,
+                "type": network_type,
+                "interface_name": interface_name,
+                "autoconnect": autoconnect,
+                "ipv4_method": "auto",
+            }
         finally:
             dbus.close()
 

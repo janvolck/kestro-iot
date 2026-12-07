@@ -181,7 +181,11 @@
             <span class="health-caption">Kestro application</span>
             <strong>{{ applicationState === 'online' ? 'Online' : applicationState === 'offline' ? 'Offline' : 'Checking' }}</strong>
             <span class="health-detail" *ngIf="applicationState === 'online'">
-              {{ applicationStatus }}<ng-container *ngIf="applicationVersion"> · v{{ applicationVersion }}</ng-container>
+              {{ applicationStatus }}
+              <ng-container *ngIf="applicationVersion"> · v{{ applicationVersion }}</ng-container>
+              <ng-container *ngIf="applicationBuildNumber !== null">
+                · Build #{{ applicationBuildNumber }}
+              </ng-container>
             </span>
             <span class="health-detail" *ngIf="applicationState === 'offline'">The status API could not be reached.</span>
             <span class="health-detail" *ngIf="applicationState === 'checking'">Connecting to the local status API…</span>
@@ -410,11 +414,6 @@
       </div>
     </section>
 
-    <app-configuration-panel *ngIf="networkAdminAuthorized"
-                             (pinoutRequested)="openPeripheralPinout($event)"
-                             (sessionExpired)="onConfigurationSessionExpired()">
-    </app-configuration-panel>
-
     <section class="detail-grid" aria-label="Peripheral readings and GPIO status">
       <article class="detail-card">
         <div class="section-heading compact">
@@ -480,13 +479,25 @@
       </article>
     </section>
 
+    <app-configuration-panel *ngIf="networkAdminAuthorized"
+                             (pinoutRequested)="openPeripheralPinout($event)"
+                             (sessionExpired)="onConfigurationSessionExpired()">
+    </app-configuration-panel>
+
     <section class="section network-section" aria-labelledby="network-title">
       <div class="section-heading">
         <div>
           <p class="eyebrow">NETWORK MANAGER</p>
           <h2 id="network-title">Network connections</h2>
         </div>
-        <span class="live-indicator" *ngIf="!networkError"><span class="status-dot"></span>Live</span>
+        <div class="network-heading-actions">
+          <span class="live-indicator" *ngIf="!networkError"><span class="status-dot"></span>Live</span>
+          <button type="button" class="network-add-button"
+                  *ngIf="networkAdminAuthorized && !networkError"
+                  (click)="startNetworkConnectionCreation()">
+            Add connection
+          </button>
+        </div>
       </div>
 
       <p class="error-message" *ngIf="networkError" role="alert">
@@ -521,17 +532,39 @@
         </p>
         <article class="detail-card network-editor"
                  *ngIf="networkAdminAuthorized && selectedNetworkConnection">
-          <h3>{{ selectedNetworkConnection.id || 'Edit connection' }}</h3>
+          <h3>{{ networkCreating ? 'New connection' : selectedNetworkConnection.id || 'Edit connection' }}</h3>
+          <label *ngIf="networkCreating">
+            Connection type
+            <select [ngModel]="networkNewType" name="networkType"
+                    (ngModelChange)="setNetworkCreationType($event)">
+              <option value="wifi">Wi-Fi</option>
+              <option value="ethernet">Ethernet</option>
+            </select>
+          </label>
           <label>
             Connection name
-            <input type="text" [(ngModel)]="selectedNetworkConnection.id" name="networkId">
+            <input type="text" [(ngModel)]="selectedNetworkConnection.id" name="networkId"
+                   placeholder="Defaults to the SSID or Wired connection">
           </label>
+          <label *ngIf="networkCreating && networkNewType === 'wifi'">
+            Wi-Fi network name (SSID)
+            <input type="text" [(ngModel)]="networkNewSsid" name="networkSsid"
+                   maxlength="32" autocomplete="off" required>
+          </label>
+          <label *ngIf="networkCreating && networkNewType === 'wifi'">
+            Wi-Fi password
+            <input type="password" [(ngModel)]="networkNewPassword" name="networkPassword"
+                   autocomplete="new-password">
+          </label>
+          <p class="network-help" *ngIf="networkCreating && networkNewType === 'wifi'">
+            Leave the password blank for an open Wi-Fi network.
+          </p>
           <label>
             Interface name
             <input type="text" [(ngModel)]="selectedNetworkConnection.interface_name"
                    name="networkInterface" placeholder="Use any interface">
           </label>
-          <label>
+          <label *ngIf="!networkCreating">
             IPv4 method
             <select [(ngModel)]="selectedNetworkConnection.ipv4_method" name="networkIpv4Method">
               <option value="auto">Automatic (DHCP)</option>
@@ -541,16 +574,24 @@
               <option value="shared">Shared</option>
             </select>
           </label>
+          <p class="network-help" *ngIf="networkCreating">IPv4 will use automatic (DHCP) configuration.</p>
           <label class="checkbox-row">
             <input type="checkbox" [(ngModel)]="selectedNetworkConnection.autoconnect" name="networkAutoconnect">
             Connect automatically
           </label>
           <div class="network-actions">
             <button type="button" (click)="saveNetworkConnection()"
-                    [disabled]="networkSaving || !networkAdminAuthorized">
-              {{ networkSaving ? 'Saving…' : 'Save connection' }}
+                    [disabled]="networkSaving || !networkAdminAuthorized
+                      || (networkCreating && networkNewType === 'wifi' && !networkNewSsid)">
+              {{ networkSaving ? (networkCreating ? 'Creating…' : 'Saving…')
+                : (networkCreating ? 'Create connection' : 'Save connection') }}
             </button>
-            <button class="delete-button" type="button"
+            <button *ngIf="networkCreating" class="network-cancel-button" type="button"
+                    (click)="cancelNetworkConnectionCreation()"
+                    [disabled]="networkSaving">
+              Cancel
+            </button>
+            <button *ngIf="!networkCreating" class="delete-button" type="button"
                     (click)="deleteNetworkConnection()"
                     [disabled]="networkDeleting || !networkAdminAuthorized">
               {{ networkDeleting ? 'Deleting…' : 'Delete' }}

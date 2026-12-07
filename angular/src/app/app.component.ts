@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { AfterViewChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { BehaviorSubject, forkJoin, Observable, of, Subject, timer } from 'rxjs';
-import { catchError, distinctUntilChanged, filter, map, switchMap, takeUntil } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, filter, finalize, map, switchMap, takeUntil } from 'rxjs/operators';
 import {
   PeripheralPinoutChannel,
   PeripheralPinoutHostPin
@@ -13,6 +13,7 @@ type ThemePreference = 'system' | 'light' | 'dark';
 interface ApplicationStatus {
   version: string;
   status: string;
+  build_number?: number | null;
   device_model?: string | null;
 }
 
@@ -355,6 +356,8 @@ interface NetworkConnection {
   ipv4_method: string;
 }
 
+type NetworkCreationType = 'wifi' | 'ethernet';
+
 interface NetworkConnectionStatus {
   id: string;
   uuid: string;
@@ -396,6 +399,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   brandLogoUrl = 'assets/logo/kestro-logo-light-theme.svg';
   applicationState: 'checking' | 'online' | 'offline' = 'checking';
   applicationVersion = '';
+  applicationBuildNumber: number | null = null;
   applicationStatus = '';
   deviceModel: string | null = null;
   showPinoutDialog = false;
@@ -415,6 +419,10 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   networkSaveMessage = '';
   networkDeleting = false;
   networkDeleteMessage = '';
+  networkCreating = false;
+  networkNewType: NetworkCreationType = 'wifi';
+  networkNewSsid = '';
+  networkNewPassword = '';
   networkConfigError = false;
   networkAdminLoggingIn = false;
   networkAdminUsername = '';
@@ -534,6 +542,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
           this.applicationRestartMessage = 'Application restarted';
         }
         this.applicationVersion = application?.version ?? '';
+        this.applicationBuildNumber = application?.build_number ?? null;
         this.applicationStatus = application?.status ?? '';
         this.lastChecked = new Date();
 
@@ -1134,7 +1143,59 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   selectNetworkConnection(connection: NetworkConnection): void {
+    this.networkCreating = false;
+    this.networkNewSsid = '';
+    this.networkNewPassword = '';
     this.selectedNetworkConnection = { ...connection };
+    this.networkSaveMessage = '';
+    this.networkDeleteMessage = '';
+  }
+
+  startNetworkConnectionCreation(): void {
+    if (!this.networkAdminAuthorized || this.networkSaving) {
+      return;
+    }
+
+    this.networkCreating = true;
+    this.networkNewType = 'wifi';
+    this.networkNewSsid = '';
+    this.networkNewPassword = '';
+    this.selectedNetworkConnection = {
+      path: '',
+      active: false,
+      id: '',
+      uuid: '',
+      type: '802-11-wireless',
+      interface_name: '',
+      autoconnect: true,
+      ipv4_method: 'auto'
+    };
+    this.networkSaveMessage = '';
+    this.networkDeleteMessage = '';
+  }
+
+  setNetworkCreationType(type: NetworkCreationType): void {
+    this.networkNewType = type;
+    this.networkNewSsid = '';
+    this.networkNewPassword = '';
+    if (this.selectedNetworkConnection) {
+      this.selectedNetworkConnection.type = type === 'wifi'
+        ? '802-11-wireless'
+        : '802-3-ethernet';
+    }
+  }
+
+  cancelNetworkConnectionCreation(): void {
+    if (this.networkSaving) {
+      return;
+    }
+
+    this.networkCreating = false;
+    this.networkNewSsid = '';
+    this.networkNewPassword = '';
+    this.selectedNetworkConnection = this.networkConnections.length > 0
+      ? { ...this.networkConnections[0] }
+      : null;
     this.networkSaveMessage = '';
     this.networkDeleteMessage = '';
   }
@@ -1190,7 +1251,12 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   deleteNetworkConnection(): void {
-    if (!this.networkAdminAuthorized || !this.selectedNetworkConnection || this.networkDeleting) {
+    if (
+      !this.networkAdminAuthorized
+      || this.networkCreating
+      || !this.selectedNetworkConnection
+      || this.networkDeleting
+    ) {
       return;
     }
 
@@ -1201,9 +1267,8 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     this.networkDeleting = true;
     this.networkDeleteMessage = '';
-    this.http.delete(
-      `/api/kestro/network/${encodeURIComponent(connection.uuid)}`
-    )
+    this.http.delete(`/api/kestro/network/${encodeURIComponent(connection.uuid)}`)
+      .pipe(finalize(() => this.networkDeleting = false))
       .subscribe({
         next: () => {
           this.networkConnections = this.networkConnections.filter(
@@ -1223,31 +1288,63 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
             return;
           }
           this.networkDeleteMessage = `Could not delete connection: ${this.networkRequestError(error)}`;
-        },
-        complete: () => {
-          this.networkDeleting = false;
         }
       });
   }
 
   saveNetworkConnection(): void {
-    if (!this.networkAdminAuthorized || !this.selectedNetworkConnection) {
+    if (!this.networkAdminAuthorized || !this.selectedNetworkConnection || this.networkSaving) {
       return;
     }
 
     const connection = this.selectedNetworkConnection;
+    const creating = this.networkCreating;
+    const connectionType = this.networkNewType;
     this.networkSaving = true;
     this.networkSaveMessage = '';
-    this.http.put<NetworkConnection>(
-      `/api/kestro/network/${encodeURIComponent(connection.uuid)}`,
-      {
+    const request = creating
+      ? this.http.post<NetworkConnection>('/api/kestro/network', {
+        type: connectionType,
         id: connection.id,
         interface_name: connection.interface_name,
         autoconnect: connection.autoconnect,
-        ipv4_method: connection.ipv4_method
-      }
-    ).subscribe({
+        ssid: connectionType === 'wifi' ? this.networkNewSsid : '',
+        password: connectionType === 'wifi' ? this.networkNewPassword : ''
+      })
+      : this.http.put<NetworkConnection>(
+        `/api/kestro/network/${encodeURIComponent(connection.uuid)}`,
+        {
+          id: connection.id,
+          interface_name: connection.interface_name,
+          autoconnect: connection.autoconnect,
+          ipv4_method: connection.ipv4_method
+        }
+      );
+    request.pipe(finalize(() => this.networkSaving = false)).subscribe({
       next: (updated) => {
+        if (creating) {
+          this.networkCreating = false;
+          this.networkNewSsid = '';
+          this.networkNewPassword = '';
+          this.networkConnections = [
+            ...this.networkConnections.filter((item) => item.uuid !== updated.uuid),
+            { ...updated, active: false }
+          ];
+          this.networkStatusConnections = [
+            ...this.networkStatusConnections.filter((item) => item.uuid !== updated.uuid),
+            {
+              id: updated.id,
+              uuid: updated.uuid,
+              type: updated.type,
+              interface_name: updated.interface_name,
+              active: false
+            }
+          ];
+          this.selectedNetworkConnection = { ...updated, active: false };
+          this.networkSaveMessage = 'Connection created';
+          return;
+        }
+
         this.selectedNetworkConnection = { ...updated, active: connection.active };
         this.networkConnections = this.networkConnections.map((item) =>
           item.uuid === updated.uuid ? { ...updated, active: connection.active } : item
@@ -1265,9 +1362,6 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
           return;
         }
         this.networkSaveMessage = `Could not save connection: ${this.networkRequestError(error)}`;
-      },
-      complete: () => {
-        this.networkSaving = false;
       }
     });
   }
@@ -1292,6 +1386,13 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private networkRequestError(error: HttpErrorResponse): string {
+    const body = error.error;
+    const message = body !== null
+      && typeof body === 'object'
+      && 'error' in body
+      && typeof body.error === 'string'
+      ? body.error
+      : '';
     if (error.status === 401) {
       return 'invalid system username/password or the account lacks sudo access';
     }
@@ -1299,9 +1400,9 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
       return 'request was denied';
     }
     if (error.status === 503) {
-      return 'system sudo authentication is unavailable';
+      return message || 'NetworkManager operation failed; see Application Logs for details';
     }
-    return 'request failed; see Application Logs for details';
+    return message || 'request failed; see Application Logs for details';
   }
 
   private expireNetworkAdminSession(): void {
@@ -1335,6 +1436,9 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.networkConfigError = false;
     this.networkConnections = [];
     this.selectedNetworkConnection = null;
+    this.networkCreating = false;
+    this.networkNewSsid = '';
+    this.networkNewPassword = '';
     this.networkSaving = false;
     this.networkDeleting = false;
     this.networkSaveMessage = '';

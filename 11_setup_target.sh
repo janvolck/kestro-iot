@@ -5,11 +5,113 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 target_user=$(id -un)
 target_home=$HOME
 python_env="$target_home/.kestro/python"
+# Bump when privileged system dependencies or setup steps change.
+system_setup_version=1
+# Existing deployments without a marker already have the original setup.
+legacy_system_setup_version=1
+system_setup_version_file="$target_home/.kestro/system-setup-version"
 package_source=${1:-$script_dir}
 
 if [[ $# -gt 1 || ! -e "$package_source" ]]; then
   echo "Usage: $0 [package-directory-or-wheel]" >&2
   exit 2
+fi
+
+install_python_package() {
+  "$python_env/bin/python" -m pip install --upgrade "$package_source" || exit 1
+  "$python_env/bin/python" -m pip install --force-reinstall --no-deps "$package_source" || exit 1
+}
+
+system_setup_is_current() {
+  local installed_version
+
+  [[ -x "$python_env/bin/python" && -f /etc/systemd/system/kestro-iot.service ]] || return 1
+  grep -Fqx "User=$target_user" /etc/systemd/system/kestro-iot.service || return 1
+  grep -Fqx "Restart=always" /etc/systemd/system/kestro-iot.service || return 1
+
+  if [[ -f "$system_setup_version_file" ]]; then
+    installed_version=$(<"$system_setup_version_file")
+    [[ "$installed_version" == "$system_setup_version" ]] || return 1
+  else
+    [[ "$legacy_system_setup_version" == "$system_setup_version" ]] || return 1
+    # Adopt existing installations without prompting for an initial marker.
+    mkdir -p "$target_home/.kestro"
+    printf '%s\n' "$system_setup_version" > "$system_setup_version_file" || return 1
+  fi
+
+  return 0
+}
+
+service_can_be_restarted_as_user() {
+  local restart_policy
+  local service_pid
+  local process_uid
+
+  systemctl is-active --quiet kestro-iot.service || return 1
+  service_pid=$(systemctl show --property=MainPID --value kestro-iot.service) || return 1
+  [[ "$service_pid" =~ ^[0-9]+$ ]] && (( service_pid > 1 )) || return 1
+  process_uid=$(ps -o uid= -p "$service_pid" | tr -d '[:space:]') || return 1
+  [[ "$process_uid" == "$EUID" ]] || return 1
+  restart_policy=$(systemctl show --property=Restart --value kestro-iot.service) || return 1
+  [[ "$restart_policy" == "always" ]]
+}
+
+restart_service_as_user() {
+  local previous_pid
+  local current_pid
+  local process_uid
+  local attempt
+
+  previous_pid=$(systemctl show --property=MainPID --value kestro-iot.service)
+  if [[ ! "$previous_pid" =~ ^[0-9]+$ ]] || (( previous_pid <= 1 )); then
+    echo "Could not read the running Kestro service process; rerun setup with sudo." >&2
+    exit 1
+  fi
+
+  process_uid=$(ps -o uid= -p "$previous_pid" | tr -d '[:space:]')
+  if [[ "$process_uid" != "$EUID" ]]; then
+    echo "The Kestro service is not owned by this user; rerun setup with sudo." >&2
+    exit 1
+  fi
+
+  current_pid=$(systemctl show --property=MainPID --value kestro-iot.service)
+  if [[ "$current_pid" != "$previous_pid" ]] || ! kill -0 "$previous_pid" 2>/dev/null; then
+    echo "The Kestro service changed while updating; rerun the update." >&2
+    exit 1
+  fi
+
+  # A direct signal triggers Restart=always; systemctl stop would suppress it.
+  if ! kill -TERM "$previous_pid"; then
+    echo "Could not signal the Kestro service process; rerun setup with sudo." >&2
+    exit 1
+  fi
+
+  for ((attempt = 0; attempt < 30; attempt++)); do
+    current_pid=$(systemctl show --property=MainPID --value kestro-iot.service)
+    if [[ "$current_pid" =~ ^[0-9]+$ ]] &&
+        (( current_pid > 1 )) &&
+        [[ "$current_pid" != "$previous_pid" ]] &&
+        kill -0 "$current_pid" 2>/dev/null &&
+        systemctl is-active --quiet kestro-iot.service; then
+      return
+    fi
+    sleep 1
+  done
+
+  echo "Kestro did not restart after the update; check the service logs." >&2
+  exit 1
+}
+
+if system_setup_is_current; then
+  if ! service_can_be_restarted_as_user; then
+    echo "The existing service cannot be safely restarted as this user; no sudo was attempted." >&2
+    exit 1
+  fi
+
+  install_python_package
+  restart_service_as_user
+  echo "Kestro IoT updated; systemd restarted the application without sudo."
+  exit 0
 fi
 
 # DEV system preparation
@@ -46,13 +148,6 @@ if ! command -v nmcli >/dev/null 2>&1; then
   exit 1
 fi
 
-if sudo nmcli connection show dhcp >/dev/null 2>&1; then
-  sudo nmcli connection modify dhcp connection.autoconnect yes ipv4.method auto
-else
-  sudo nmcli connection add type ethernet con-name dhcp ipv4.method auto || exit 1
-fi
-
-
 # Python environment
 mkdir -p "$target_home/.kestro"
 
@@ -61,8 +156,7 @@ if [ ! -x "$python_env/bin/python" ]; then
 fi
 
 "$python_env/bin/python" -m pip install --upgrade pip || exit 1
-"$python_env/bin/python" -m pip install --upgrade "$package_source" || exit 1
-"$python_env/bin/python" -m pip install --force-reinstall --no-deps "$package_source" || exit 1
+install_python_package
 
 ensure_group() {
   local group=$1
@@ -104,3 +198,4 @@ if [[ -f /etc/kestro/kestro.ini ]]; then
 fi
 
 "$script_dir/12_install_systemd_unit.sh"
+printf '%s\n' "$system_setup_version" > "$system_setup_version_file"

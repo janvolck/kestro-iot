@@ -1,16 +1,18 @@
 import logging
-from flask import (
-    Blueprint, jsonify, Response
-)
 import os
 import threading
+from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import Optional
+
+from flask import Blueprint, jsonify, Response
 
 from ..admin_auth import require_service_user_session
 
 api = Blueprint('kestro', __name__, url_prefix='/api/kestro')
 DEVICE_TREE_MODEL_PATH = Path('/proc/device-tree/model')
+BUILD_NUMBER_PATH = Path(__file__).resolve().parents[1] / 'static' / 'build-number.txt'
+PACKAGE_VERSION = package_version('kestro-iot')
 logger = logging.getLogger(__name__)
 
 
@@ -24,12 +26,28 @@ def read_device_model() -> Optional[str]:
     return model or None
 
 
+def read_build_number() -> Optional[int]:
+    try:
+        build_number = int(BUILD_NUMBER_PATH.read_text(encoding='utf-8').strip())
+    except FileNotFoundError:
+        return None
+    except ValueError:
+        logger.error("Invalid build number file: %s", BUILD_NUMBER_PATH)
+        return None
+
+    if build_number < 1:
+        logger.error("Invalid build number in %s: %d", BUILD_NUMBER_PATH, build_number)
+        return None
+    return build_number
+
+
 @api.route('/status')
 def status():
     return jsonify(
-        version="1.0",
+        version=PACKAGE_VERSION,
         status="Running",
         device_model=read_device_model(),
+        build_number=read_build_number(),
     )
 
 

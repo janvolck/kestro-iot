@@ -5,6 +5,8 @@ script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 angular_dir="$script_dir/angular"
 webapp_dir="$script_dir/python/kestro_iot/webapp"
 build_dir="$angular_dir/dist/angular"
+build_state_dir="$script_dir/build"
+build_number_file="$build_state_dir/build-number.txt"
 logo_dir="$script_dir/logo"
 angular_logo_dir="$angular_dir/src/assets/logo"
 
@@ -54,6 +56,20 @@ if [[ ! -f "$build_dir/index.html" ]]; then
   echo "Angular build did not produce $build_dir/index.html" >&2
   exit 1
 fi
+
+previous_build_number=0
+if [[ -f "$build_number_file" ]]; then
+  read -r previous_build_number < "$build_number_file"
+  if [[ ! "$previous_build_number" =~ ^[0-9]+$ ]]; then
+    echo "The build number file is not a non-negative integer: $build_number_file" >&2
+    exit 1
+  fi
+  previous_build_number=$((10#$previous_build_number))
+fi
+build_number=$((previous_build_number + 1))
+mkdir -p "$build_state_dir"
+printf '%s\n' "$build_number" > "$build_number_file"
+printf '%s\n' "$build_number" > "$build_dir/build-number.txt"
 
 mkdir -p "$webapp_dir/templates" "$webapp_dir/static"
 cp -- "$build_dir/index.html" "$webapp_dir/templates/index.html"

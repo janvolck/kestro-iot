@@ -1,4 +1,5 @@
 import unittest
+from importlib.metadata import version as package_version
 from unittest.mock import patch
 
 from flask import Flask
@@ -13,12 +14,18 @@ class KestroStatusRouteTests(unittest.TestCase):
         self.client = app.test_client()
 
     def test_status_includes_device_tree_model_without_trailing_nul(self) -> None:
-        with patch.object(kestro_controller, "DEVICE_TREE_MODEL_PATH") as model_path:
+        with patch.object(kestro_controller, "DEVICE_TREE_MODEL_PATH") as model_path, patch.object(
+            kestro_controller,
+            "BUILD_NUMBER_PATH",
+        ) as build_number_path:
             model_path.read_text.return_value = "Hardkernel ODROID-C4\x00\n"
+            build_number_path.read_text.return_value = "27\n"
             response = self.client.get("/api/kestro/status")
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["version"], package_version("kestro-iot"))
         self.assertEqual(response.get_json()["device_model"], "Hardkernel ODROID-C4")
+        self.assertEqual(response.get_json()["build_number"], 27)
 
     def test_status_returns_no_model_when_device_tree_is_unavailable(self) -> None:
         with patch.object(kestro_controller, "DEVICE_TREE_MODEL_PATH") as model_path:

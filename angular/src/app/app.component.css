@@ -124,6 +124,9 @@ h1 { margin-bottom: 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04
 .network-section { margin-bottom: 16px; }
 .network-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr); gap: 15px; }
 .network-list { max-height: 380px; overflow-y: auto; }
+.network-heading-actions { display: flex; align-items: center; gap: 12px; }
+.network-add-button { min-height: 34px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--accent-text); padding: 0 12px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.network-add-button:hover { background: var(--surface-subtle); }
 .network-row { border-left: 3px solid transparent; padding-left: 8px !important; }
 .network-row-selectable { cursor: pointer; }
 .network-row.selected { border-left-color: var(--accent); background: var(--surface-subtle); }
@@ -133,12 +136,14 @@ h1 { margin-bottom: 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04
 .network-config-error { grid-column: 1 / -1; }
 .network-editor h3 { margin: 0 0 16px; font-size: 16px; }
 .network-editor label { display: grid; gap: 7px; margin-top: 12px; color: var(--text-secondary); font-size: 11px; font-weight: 650; }
-.network-editor input[type="text"], .network-editor select { width: 100%; height: 38px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text-primary); padding: 0 10px; font: inherit; }
+.network-editor input[type="text"], .network-editor input[type="password"], .network-editor select { width: 100%; height: 38px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text-primary); padding: 0 10px; font: inherit; }
+.network-help { margin: 8px 0 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
 .network-editor .checkbox-row { grid-template-columns: 16px 1fr; align-items: center; }
 .network-editor input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
 .network-actions { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .network-actions button { height: 38px; border: 0; border-radius: 8px; background: var(--button-background); color: var(--button-foreground); padding: 0 14px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
 .network-actions button:disabled { opacity: .65; cursor: wait; }
+.network-actions .network-cancel-button { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-primary); }
 .network-actions .delete-button { border: 1px solid var(--danger-border); background: var(--surface); color: var(--danger); }
 .network-actions .delete-button:hover { background: var(--danger-hover); }
 .save-message { color: var(--accent); font-size: 11px; }

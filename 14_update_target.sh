@@ -4,7 +4,7 @@ set -euo pipefail
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 target_mount="${HOME%/}/host"
 usage="Usage:
-  $0 user@target-host   Build, install, and apply target setup over SSH.
+  $0 user@target-host   Build, install, and apply target setup as needed over SSH.
   $0                    On the target, build and update from the repo at \$HOME/host."
 
 if [[ ${1:-} == "--help" || ${1:-} == "-h" ]]; then
@@ -121,4 +121,4 @@ bash \"\$remote_dir/11_setup_target.sh\" \"\$remote_dir/$wheel_name\"
 "
 fi
 
-echo "Target setup and application update completed. Refresh the Kestro IoT dashboard."
+echo "Target application update completed. Refresh the Kestro IoT dashboard."
