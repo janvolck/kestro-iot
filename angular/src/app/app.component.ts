@@ -354,9 +354,16 @@ interface NetworkConnection {
   interface_name: string;
   autoconnect: boolean;
   ipv4_method: string;
+  ssid: string;
+  ipv4_address: string;
+  ipv4_prefix: string;
+  ipv4_gateway: string;
+  shared_dhcp_range_start: string;
+  shared_dhcp_range_end: string;
 }
 
 type NetworkCreationType = 'wifi' | 'ethernet';
+type NetworkIpv4Method = 'auto' | 'manual' | 'link-local' | 'disabled' | 'shared';
 
 interface NetworkConnectionStatus {
   id: string;
@@ -364,6 +371,7 @@ interface NetworkConnectionStatus {
   type: string;
   interface_name: string;
   active: boolean;
+  ip_addresses: string[];
 }
 
 interface PinStatus {
@@ -419,6 +427,10 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   networkSaveMessage = '';
   networkDeleting = false;
   networkDeleteMessage = '';
+  networkActivatingUuid: string | null = null;
+  networkActivationConnectionUuid = '';
+  networkActivationMessage = '';
+  networkActivationError = false;
   networkCreating = false;
   networkNewType: NetworkCreationType = 'wifi';
   networkNewSsid = '';
@@ -580,7 +592,10 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
           : [];
         this.networkError = networkStatus === null;
         if (networkStatus !== null) {
-          this.networkStatusConnections = networkStatus;
+          this.networkStatusConnections = this.preserveNetworkConnectionOrder(
+            this.networkStatusConnections,
+            networkStatus
+          );
         }
         this.networkConfigError = this.networkAdminAuthorized && network === null;
         if (this.networkAdminAuthorized && network !== null) {
@@ -896,17 +911,34 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   private updateNetworkConnections(connections: NetworkConnection[]): void {
     this.networkConfigError = false;
-    this.networkConnections = connections;
-    if (this.selectedNetworkConnection) {
-      const selected = connections.find(
+    this.networkConnections = this.preserveNetworkConnectionOrder(
+      this.networkConnections,
+      connections
+    );
+    const selectedConnection = this.selectedNetworkConnection
+      ? connections.find(
         (connection) => connection.uuid === this.selectedNetworkConnection?.uuid
-      );
-      if (selected) {
-        this.selectedNetworkConnection = { ...selected };
-      }
-    } else if (connections.length > 0) {
-      this.selectedNetworkConnection = { ...connections[0] };
+      )
+      : undefined;
+    if (
+      !this.networkCreating
+      && this.selectedNetworkConnection
+      && (!selectedConnection || this.isNetworkConnectionReadOnly(selectedConnection))
+    ) {
+      this.selectedNetworkConnection = null;
     }
+  }
+
+  private preserveNetworkConnectionOrder<T extends { uuid: string }>(
+    current: T[],
+    incoming: T[]
+  ): T[] {
+    const incomingByUuid = new Map(incoming.map((connection) => [connection.uuid, connection]));
+    const existing = current
+      .map((connection) => incomingByUuid.get(connection.uuid))
+      .filter((connection): connection is T => connection !== undefined);
+    const existingUuids = new Set(existing.map((connection) => connection.uuid));
+    return [...existing, ...incoming.filter((connection) => !existingUuids.has(connection.uuid))];
   }
 
   private updateLogs(response: { logs: ApplicationLogEntry[] } | null): void {
@@ -1168,7 +1200,13 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
       type: '802-11-wireless',
       interface_name: '',
       autoconnect: true,
-      ipv4_method: 'auto'
+      ipv4_method: 'auto',
+      ssid: '',
+      ipv4_address: '',
+      ipv4_prefix: '',
+      ipv4_gateway: '',
+      shared_dhcp_range_start: '',
+      shared_dhcp_range_end: ''
     };
     this.networkSaveMessage = '';
     this.networkDeleteMessage = '';
@@ -1185,6 +1223,23 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
   }
 
+  setNetworkIpv4Method(method: NetworkIpv4Method): void {
+    if (!this.selectedNetworkConnection) {
+      return;
+    }
+
+    this.selectedNetworkConnection.ipv4_method = method;
+    if (method !== 'manual' && method !== 'shared') {
+      this.selectedNetworkConnection.ipv4_address = '';
+      this.selectedNetworkConnection.ipv4_prefix = '';
+      this.selectedNetworkConnection.ipv4_gateway = '';
+    }
+    if (method !== 'shared') {
+      this.selectedNetworkConnection.shared_dhcp_range_start = '';
+      this.selectedNetworkConnection.shared_dhcp_range_end = '';
+    }
+  }
+
   cancelNetworkConnectionCreation(): void {
     if (this.networkSaving) {
       return;
@@ -1193,9 +1248,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.networkCreating = false;
     this.networkNewSsid = '';
     this.networkNewPassword = '';
-    this.selectedNetworkConnection = this.networkConnections.length > 0
-      ? { ...this.networkConnections[0] }
-      : null;
+    this.selectedNetworkConnection = null;
     this.networkSaveMessage = '';
     this.networkDeleteMessage = '';
   }
@@ -1205,10 +1258,62 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
       return;
     }
 
+    const statusConnection = this.networkStatusConnections.find(
+      (connection) => connection.uuid === uuid
+    );
     const connection = this.networkConnections.find((item) => item.uuid === uuid);
+    if (
+      (statusConnection && this.isNetworkConnectionReadOnly(statusConnection))
+      || (connection && this.isNetworkConnectionReadOnly(connection))
+    ) {
+      this.networkCreating = false;
+      this.networkNewSsid = '';
+      this.networkNewPassword = '';
+      this.selectedNetworkConnection = null;
+      return;
+    }
+
+    if (!this.networkCreating && this.selectedNetworkConnection?.uuid === uuid) {
+      this.selectedNetworkConnection = null;
+      this.networkNewPassword = '';
+      this.networkSaveMessage = '';
+      this.networkDeleteMessage = '';
+      return;
+    }
+
     if (connection) {
       this.selectNetworkConnection(connection);
     }
+  }
+
+  isNetworkConnectionReadOnly(
+    connection: Pick<NetworkConnection, 'id' | 'interface_name'>
+  ): boolean {
+    return connection.id === 'lo' || connection.interface_name === 'lo';
+  }
+
+  activateNetworkConnection(connection: NetworkConnectionStatus): void {
+    if (connection.active || this.networkActivatingUuid !== null) {
+      return;
+    }
+
+    this.networkActivatingUuid = connection.uuid;
+    this.networkActivationConnectionUuid = connection.uuid;
+    this.networkActivationMessage = '';
+    this.networkActivationError = false;
+    this.http.post<{ active: boolean }>(
+      `/api/kestro/network/${encodeURIComponent(connection.uuid)}/activate`,
+      {}
+    ).pipe(finalize(() => this.networkActivatingUuid = null)).subscribe({
+      next: () => {
+        this.networkActivationMessage = 'Activation requested';
+      },
+      error: (error: HttpErrorResponse) => {
+        this.networkActivationError = true;
+        this.networkActivationMessage =
+          `Could not activate connection: ${this.networkRequestError(error)}`;
+      }
+    });
   }
 
   loginNetworkAdmin(): void {
@@ -1255,6 +1360,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
       !this.networkAdminAuthorized
       || this.networkCreating
       || !this.selectedNetworkConnection
+      || this.isNetworkConnectionReadOnly(this.selectedNetworkConnection)
       || this.networkDeleting
     ) {
       return;
@@ -1277,9 +1383,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
           this.networkStatusConnections = this.networkStatusConnections.filter(
             (item) => item.uuid !== connection.uuid
           );
-          this.selectedNetworkConnection = this.networkConnections.length > 0
-            ? { ...this.networkConnections[0] }
-            : null;
+          this.selectedNetworkConnection = null;
           this.networkDeleteMessage = 'Connection deleted';
         },
         error: (error: HttpErrorResponse) => {
@@ -1293,7 +1397,12 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   saveNetworkConnection(): void {
-    if (!this.networkAdminAuthorized || !this.selectedNetworkConnection || this.networkSaving) {
+    if (
+      !this.networkAdminAuthorized
+      || !this.selectedNetworkConnection
+      || this.isNetworkConnectionReadOnly(this.selectedNetworkConnection)
+      || this.networkSaving
+    ) {
       return;
     }
 
@@ -1309,7 +1418,13 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
         interface_name: connection.interface_name,
         autoconnect: connection.autoconnect,
         ssid: connectionType === 'wifi' ? this.networkNewSsid : '',
-        password: connectionType === 'wifi' ? this.networkNewPassword : ''
+        password: connectionType === 'wifi' ? this.networkNewPassword : '',
+        ipv4_method: connection.ipv4_method,
+        ipv4_address: connection.ipv4_address,
+        ipv4_prefix: connection.ipv4_prefix,
+        ipv4_gateway: connection.ipv4_gateway,
+        shared_dhcp_range_start: connection.shared_dhcp_range_start,
+        shared_dhcp_range_end: connection.shared_dhcp_range_end
       })
       : this.http.put<NetworkConnection>(
         `/api/kestro/network/${encodeURIComponent(connection.uuid)}`,
@@ -1317,7 +1432,15 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
           id: connection.id,
           interface_name: connection.interface_name,
           autoconnect: connection.autoconnect,
-          ipv4_method: connection.ipv4_method
+          ipv4_method: connection.ipv4_method,
+          ipv4_address: connection.ipv4_address,
+          ipv4_prefix: connection.ipv4_prefix,
+          ipv4_gateway: connection.ipv4_gateway,
+          shared_dhcp_range_start: connection.shared_dhcp_range_start,
+          shared_dhcp_range_end: connection.shared_dhcp_range_end,
+          ...(connection.type === '802-11-wireless'
+            ? { ssid: connection.ssid, password: this.networkNewPassword }
+            : {})
         }
       );
     request.pipe(finalize(() => this.networkSaving = false)).subscribe({
@@ -1337,7 +1460,8 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
               uuid: updated.uuid,
               type: updated.type,
               interface_name: updated.interface_name,
-              active: false
+              active: false,
+              ip_addresses: []
             }
           ];
           this.selectedNetworkConnection = { ...updated, active: false };
@@ -1346,6 +1470,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
         }
 
         this.selectedNetworkConnection = { ...updated, active: connection.active };
+        this.networkNewPassword = '';
         this.networkConnections = this.networkConnections.map((item) =>
           item.uuid === updated.uuid ? { ...updated, active: connection.active } : item
         );

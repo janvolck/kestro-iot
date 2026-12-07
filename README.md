@@ -43,7 +43,18 @@ dashboard login across page reloads and expires after 30 minutes.
 
 In admin mode, use Add connection to create a Wi-Fi or Ethernet profile.
 Wi-Fi profiles accept an SSID and an optional password (leave it blank for an
-open network); new profiles use automatic IPv4 configuration.
+open network). New profiles can use automatic, manual, link-local, disabled, or
+shared IPv4. Manual settings accept an IPv4 address, prefix length or subnet
+mask, and optional gateway. Shared mode starts NetworkManager's DHCP service;
+you can optionally configure the interface address/subnet and a custom DHCP
+range within that subnet. Select a saved connection to edit its SSID, password,
+IPv4 settings, interface, and autoconnect behavior; the editor expands within
+that connection's row, and selecting it again collapses the editor. Add
+connection places its editor in a new row at the bottom of the list. When
+editing Wi-Fi, leave the password blank to keep the saved password unchanged.
+Inactive connections can be activated in user or admin mode using the button
+beside the interface name. The loopback (`lo`) connection is labeled read-only
+and cannot be edited or deleted.
 
 The login and Wi-Fi passwords are sent to the service. They are not encrypted
 over HTTP, so use a trusted network or place the service behind HTTPS or a VPN.

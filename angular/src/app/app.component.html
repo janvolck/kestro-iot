@@ -505,34 +505,8 @@
       </p>
 
       <div class="network-grid" *ngIf="!networkError">
-        <article class="detail-card network-list">
-          <ul class="data-list">
-            <li class="network-row" *ngFor="let connection of networkStatusConnections"
-                [class.selected]="networkAdminAuthorized && selectedNetworkConnection?.uuid === connection.uuid"
-                [class.network-row-selectable]="networkAdminAuthorized"
-                [class.active-row]="connection.active"
-                (click)="selectNetworkConnectionByUuid(connection.uuid)">
-              <span>
-                {{ connection.id || 'Unnamed connection' }}
-                <small>{{ connection.type || 'unknown' }}</small>
-                <small class="active-label" [class.available-label]="!connection.active">
-                  {{ connection.active ? 'Active' : 'Available' }}
-                </small>
-              </span>
-              <strong>{{ connection.interface_name || 'Any interface' }}</strong>
-            </li>
-          </ul>
-          <p class="empty-state" *ngIf="networkStatusConnections.length === 0">
-            {{ lastChecked ? 'No NetworkManager connections found.' : 'Loading connections…' }}
-          </p>
-        </article>
-
-        <p class="error-message network-config-error" *ngIf="networkConfigError" role="alert">
-          Network connection settings are unavailable.
-        </p>
-        <article class="detail-card network-editor"
-                 *ngIf="networkAdminAuthorized && selectedNetworkConnection">
-          <h3>{{ networkCreating ? 'New connection' : selectedNetworkConnection.id || 'Edit connection' }}</h3>
+        <ng-template #networkConnectionEditor>
+          <h3>{{ networkCreating ? 'New connection' : selectedNetworkConnection?.id || 'Edit connection' }}</h3>
           <label *ngIf="networkCreating">
             Connection type
             <select [ngModel]="networkNewType" name="networkType"
@@ -543,7 +517,7 @@
           </label>
           <label>
             Connection name
-            <input type="text" [(ngModel)]="selectedNetworkConnection.id" name="networkId"
+            <input type="text" [(ngModel)]="selectedNetworkConnection!.id" name="networkId"
                    placeholder="Defaults to the SSID or Wired connection">
           </label>
           <label *ngIf="networkCreating && networkNewType === 'wifi'">
@@ -551,7 +525,12 @@
             <input type="text" [(ngModel)]="networkNewSsid" name="networkSsid"
                    maxlength="32" autocomplete="off" required>
           </label>
-          <label *ngIf="networkCreating && networkNewType === 'wifi'">
+          <label *ngIf="!networkCreating && selectedNetworkConnection?.type === '802-11-wireless'">
+            Wi-Fi network name (SSID)
+            <input type="text" [(ngModel)]="selectedNetworkConnection!.ssid" name="networkSsid"
+                   maxlength="32" autocomplete="off" required>
+          </label>
+          <label *ngIf="selectedNetworkConnection?.type === '802-11-wireless'">
             Wi-Fi password
             <input type="password" [(ngModel)]="networkNewPassword" name="networkPassword"
                    autocomplete="new-password">
@@ -559,30 +538,82 @@
           <p class="network-help" *ngIf="networkCreating && networkNewType === 'wifi'">
             Leave the password blank for an open Wi-Fi network.
           </p>
+          <p class="network-help"
+             *ngIf="!networkCreating && selectedNetworkConnection?.type === '802-11-wireless'">
+            Leave the password blank to keep the current Wi-Fi password.
+          </p>
           <label>
             Interface name
-            <input type="text" [(ngModel)]="selectedNetworkConnection.interface_name"
+            <input type="text" [(ngModel)]="selectedNetworkConnection!.interface_name"
                    name="networkInterface" placeholder="Use any interface">
           </label>
-          <label *ngIf="!networkCreating">
+          <label>
             IPv4 method
-            <select [(ngModel)]="selectedNetworkConnection.ipv4_method" name="networkIpv4Method">
+            <select [ngModel]="selectedNetworkConnection!.ipv4_method" name="networkIpv4Method"
+                    (ngModelChange)="setNetworkIpv4Method($event)">
               <option value="auto">Automatic (DHCP)</option>
               <option value="manual">Manual</option>
+              <option value="shared">Shared (DHCP server)</option>
               <option value="link-local">Link-local</option>
               <option value="disabled">Disabled</option>
-              <option value="shared">Shared</option>
             </select>
           </label>
-          <p class="network-help" *ngIf="networkCreating">IPv4 will use automatic (DHCP) configuration.</p>
+          <ng-container *ngIf="selectedNetworkConnection?.ipv4_method === 'manual'
+                               || selectedNetworkConnection?.ipv4_method === 'shared'">
+            <label>
+              IPv4 address
+              <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_address"
+                     name="networkIpv4Address"
+                     placeholder="192.168.1.50" autocomplete="off"
+                     [required]="selectedNetworkConnection?.ipv4_method === 'manual'">
+            </label>
+            <label>
+              Subnet / CIDR
+              <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_prefix"
+                     name="networkIpv4Prefix"
+                     placeholder="24 or 255.255.255.0" autocomplete="off"
+                     [required]="selectedNetworkConnection?.ipv4_method === 'manual'">
+            </label>
+            <label>
+              Gateway
+              <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_gateway"
+                     name="networkIpv4Gateway"
+                     placeholder="192.168.1.1" autocomplete="off">
+            </label>
+          </ng-container>
+          <ng-container *ngIf="selectedNetworkConnection?.ipv4_method === 'shared'">
+            <label>
+              DHCP range start
+              <input type="text" [(ngModel)]="selectedNetworkConnection!.shared_dhcp_range_start"
+                     name="sharedDhcpRangeStart" placeholder="192.168.1.100" autocomplete="off">
+            </label>
+            <label>
+              DHCP range end
+              <input type="text" [(ngModel)]="selectedNetworkConnection!.shared_dhcp_range_end"
+                     name="sharedDhcpRangeEnd" placeholder="192.168.1.200" autocomplete="off">
+            </label>
+            <p class="network-help">
+              Shared mode starts NetworkManager’s DHCP service. Leave both range fields blank
+              to use its default range; a custom range requires an IPv4 address and subnet.
+            </p>
+          </ng-container>
+          <p class="network-help" *ngIf="selectedNetworkConnection?.ipv4_method === 'auto'">
+            IPv4 addresses will be assigned automatically by DHCP.
+          </p>
           <label class="checkbox-row">
-            <input type="checkbox" [(ngModel)]="selectedNetworkConnection.autoconnect" name="networkAutoconnect">
+            <input type="checkbox" [(ngModel)]="selectedNetworkConnection!.autoconnect" name="networkAutoconnect">
             Connect automatically
           </label>
           <div class="network-actions">
             <button type="button" (click)="saveNetworkConnection()"
                     [disabled]="networkSaving || !networkAdminAuthorized
-                      || (networkCreating && networkNewType === 'wifi' && !networkNewSsid)">
+                      || (networkCreating && networkNewType === 'wifi' && !networkNewSsid)
+                      || (selectedNetworkConnection?.ipv4_method === 'manual'
+                        && (!selectedNetworkConnection?.ipv4_address
+                          || !selectedNetworkConnection?.ipv4_prefix))
+                      || (!networkCreating
+                        && selectedNetworkConnection?.type === '802-11-wireless'
+                        && !selectedNetworkConnection?.ssid)">
               {{ networkSaving ? (networkCreating ? 'Creating…' : 'Saving…')
                 : (networkCreating ? 'Create connection' : 'Save connection') }}
             </button>
@@ -603,7 +634,73 @@
               {{ networkDeleteMessage }}
             </span>
           </div>
+        </ng-template>
+        <article class="detail-card network-list">
+          <ul class="data-list">
+            <li class="network-row" *ngFor="let connection of networkStatusConnections"
+                [class.selected]="networkAdminAuthorized && selectedNetworkConnection?.uuid === connection.uuid"
+                [class.network-row-selectable]="networkAdminAuthorized
+                  && !isNetworkConnectionReadOnly(connection)"
+                [class.active-row]="connection.active"
+                (click)="selectNetworkConnectionByUuid(connection.uuid)">
+              <span class="network-row-heading network-heading-actions">
+                <span>
+                  {{ connection.id || 'Unnamed connection' }}
+                  <small>{{ connection.type || 'unknown' }}</small>
+                </span>
+                <span class="network-row-actions">
+                  <button *ngIf="!connection.active && !isNetworkConnectionReadOnly(connection)"
+                          type="button" class="network-add-button network-activate-button"
+                          [disabled]="networkActivatingUuid !== null"
+                          [attr.aria-label]="'Activate ' + (connection.id || 'network connection')"
+                          (click)="activateNetworkConnection(connection); $event.stopPropagation()">
+                    {{ networkActivatingUuid === connection.uuid ? 'Activating…' : 'Activate' }}
+                  </button>
+                  <strong>{{ connection.interface_name || 'Any interface' }}</strong>
+                </span>
+              </span>
+              <span class="network-row-ip-labels">
+                <small class="active-label" [class.available-label]="!connection.active">
+                  {{ connection.active ? 'Active' : 'Available' }}
+                </small>
+                <small class="active-label network-ip-label"
+                       *ngFor="let address of connection.ip_addresses">
+                  {{ address }}
+                </small>
+                <small class="active-label available-label"
+                       *ngIf="isNetworkConnectionReadOnly(connection)">
+                  Read-only
+                </small>
+              </span>
+              <small *ngIf="networkActivationConnectionUuid === connection.uuid && networkActivationMessage"
+                     class="network-activation-message"
+                     [class.error]="networkActivationError"
+                     [attr.role]="networkActivationError ? 'alert' : 'status'">
+                {{ networkActivationMessage }}
+              </small>
+              <div class="network-editor"
+                   *ngIf="networkAdminAuthorized && !networkCreating
+                     && selectedNetworkConnection?.uuid === connection.uuid
+                     && !isNetworkConnectionReadOnly(connection)"
+                   (click)="$event.stopPropagation()">
+                <ng-container *ngTemplateOutlet="networkConnectionEditor"></ng-container>
+              </div>
+            </li>
+            <li class="network-row selected"
+                *ngIf="networkAdminAuthorized && networkCreating">
+              <div class="network-editor" (click)="$event.stopPropagation()">
+                <ng-container *ngTemplateOutlet="networkConnectionEditor"></ng-container>
+              </div>
+            </li>
+          </ul>
+          <p class="empty-state" *ngIf="networkStatusConnections.length === 0">
+            {{ lastChecked ? 'No NetworkManager connections found.' : 'Loading connections…' }}
+          </p>
         </article>
+
+        <p class="error-message network-config-error" *ngIf="networkConfigError" role="alert">
+          Network connection settings are unavailable.
+        </p>
       </div>
     </section>
   </main>
