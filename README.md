@@ -36,10 +36,11 @@ connections, marking each as active or available. Use the user icon to sign in
 with the Linux account that runs `kestro-iot.service` and that account's sudo
 password. After login, the account menu provides restart and logout actions,
 and network configuration, application logs, and other administrative controls
-are enabled. The service remains unprivileged; PolicyKit grants it only the
-NetworkManager system-connection modification action. Passwordless sudo is not
-accepted for dashboard login. An HTTP-only signed session cookie keeps the
-dashboard login across page reloads and expires after 30 minutes.
+are enabled. The service remains unprivileged; PolicyKit grants it the
+NetworkManager system-connection modification and network-control actions.
+Passwordless sudo is not accepted for dashboard login. An HTTP-only signed
+session cookie keeps the dashboard login across page reloads and expires after
+30 minutes.
 
 In admin mode, use Add connection to create a Wi-Fi or Ethernet profile.
 Wi-Fi profiles accept an SSID and an optional password (leave it blank for an
@@ -56,6 +57,11 @@ Inactive connections can be activated in user or admin mode using the button
 beside the interface name. The loopback (`lo`) connection is labeled read-only
 and cannot be edited or deleted. Collapse or expand the Network connections
 table from its heading.
+
+The HTTP dashboard is advertised as a `_http._tcp.local` mDNS service on
+active, non-loopback interfaces. The systemd/Waitress service advertises port
+8080; the development entrypoints advertise port 5000. The advertisement is
+refreshed when active interface addresses change.
 
 The login and Wi-Fi passwords are sent to the service. They are not encrypted
 over HTTP, so use a trusted network or place the service behind HTTPS or a VPN.

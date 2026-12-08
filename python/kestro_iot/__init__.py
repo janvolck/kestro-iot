@@ -16,11 +16,12 @@ from .network import NetworkService
 from .configuration.configuration_service import ConfigurationService
 from .peripherals.peripheral_service import PeripheralService
 from .mqtt.mqtt_service import MqttService
+from .zeroconf_service import ZeroconfPublisher
 
 logger = logging.getLogger(__name__)
 
 
-def create_app():
+def create_app(http_port: int = 8080):
     config_path = os.getenv("KESTRO_CONFIG", "kestro.ini")
 
     configure_application_logging()
@@ -53,6 +54,10 @@ def create_app():
     webserver.add_controller(network_controller.api)
     webserver.add_controller(configuration_controller.api)
     webserver.add_controller(peripherals_controller.api)
+
+    webserver.app.extensions["kestro_zeroconf_publisher"] = ZeroconfPublisher(
+        http_port
+    )
 
     logger.info("Kestro IoT application initialization completed")
     return webserver.app

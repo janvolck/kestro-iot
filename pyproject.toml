@@ -43,6 +43,7 @@ dependencies = [
     "flask-restful",
     "flask-sqlalchemy",
     "gpiod",
+    "ifaddr",
     "paho-mqtt",
     "paramiko",
     "py-spy",
