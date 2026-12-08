@@ -1,6 +1,7 @@
 import configparser
 import os
 import re
+import socket
 import stat
 import tempfile
 from pathlib import Path
@@ -44,12 +45,20 @@ _PIN_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
 _BOARD_PIN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _BOARD_PIN_NAME = re.compile(r"^d[0-9]+$")
 _GPIO_PIN_SETTINGS = {"address"}
+_NETWORK_INTERFACE_TYPES = {
+    "802-3-ethernet": "ethernet",
+    "802-11-wireless": "wireless",
+    "ethernet": "ethernet",
+    "wireless": "wireless",
+}
+_NETWORK_INTERFACE_NAME = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
 _MCP23017_PINS = {
     *(f"gpa{pin}" for pin in range(8)),
     *(f"gpb{pin}" for pin in range(8)),
 }
 _MAX_DEVICES = 64
 _MAX_PINS_PER_DEVICE = 128
+_MAX_NETWORK_INTERFACES = 32
 
 
 class ConfigurationService:
@@ -78,6 +87,9 @@ class ConfigurationService:
             for category, devices in configuration.items()
         }
 
+    def get_network_interfaces(self) -> list[dict[str, str]]:
+        return self._network_interfaces_from_parser(self._read_parser())
+
     def save_configuration(self, payload: Any) -> None:
         try:
             parser = self._read_parser()
@@ -87,6 +99,93 @@ class ConfigurationService:
                 updater.read(str(self._config_path), encoding="utf-8")
             self._update_configuration(updater, parser, configuration)
             self._write_atomically(updater)
+        except ConfigurationValidationError:
+            raise
+        except (OSError, configparser.Error, UnicodeError) as error:
+            raise ConfigurationFileError(
+                f"Could not update configuration file {self._config_path}"
+            ) from error
+
+    def add_network_interface(self, payload: Any) -> list[dict[str, str]]:
+        try:
+            parser = self._read_parser()
+            interface = self._validate_network_interface(payload)
+            interface_ids = self._network_interface_ids(parser)
+            monitors = self._network_interfaces_from_parser(parser)
+            if len(monitors) >= _MAX_NETWORK_INTERFACES:
+                raise ConfigurationValidationError(
+                    f"At most {_MAX_NETWORK_INTERFACES} network interfaces can be monitored."
+                )
+            if any(item["interface"] == interface["interface"] for item in monitors):
+                raise ConfigurationValidationError(
+                    f"Interface {interface['interface']} is already monitored."
+                )
+
+            monitor_id = self._new_network_interface_id(
+                parser,
+                interface_ids,
+                interface["type"],
+                interface["interface"],
+            )
+            updater = self._read_updater()
+            interface_ids.append(monitor_id)
+            self._set_option(updater, "network", "interfaces", " ".join(interface_ids))
+            self._set_option(updater, monitor_id, "name", interface["name"])
+            self._set_option(updater, monitor_id, "interface", interface["interface"])
+            self._write_atomically(updater)
+            return self.get_network_interfaces()
+        except ConfigurationValidationError:
+            raise
+        except (OSError, configparser.Error, UnicodeError) as error:
+            raise ConfigurationFileError(
+                f"Could not update configuration file {self._config_path}"
+            ) from error
+
+    def rename_network_interface(
+        self, interface_id: str, payload: Any
+    ) -> list[dict[str, str]]:
+        try:
+            parser = self._read_parser()
+            self._validate_network_interface_id(parser, interface_id)
+            if not isinstance(payload, dict) or set(payload) != {"name"}:
+                raise ConfigurationValidationError(
+                    "A network interface name is required."
+                )
+            name = self._validate_network_interface_label(payload["name"])
+
+            updater = self._read_updater()
+            self._set_option(updater, interface_id, "name", name)
+            self._write_atomically(updater)
+            return self.get_network_interfaces()
+        except ConfigurationValidationError:
+            raise
+        except (OSError, configparser.Error, UnicodeError) as error:
+            raise ConfigurationFileError(
+                f"Could not update configuration file {self._config_path}"
+            ) from error
+
+    def remove_network_interface(self, interface_id: str) -> list[dict[str, str]]:
+        try:
+            parser = self._read_parser()
+            interface_ids = self._network_interface_ids(parser)
+            self._validate_network_interface_id(parser, interface_id)
+
+            updater = self._read_updater()
+            remaining_ids = [item for item in interface_ids if item != interface_id]
+            network_section = updater["network"]
+            if remaining_ids:
+                self._set_option(
+                    updater,
+                    "network",
+                    "interfaces",
+                    " ".join(remaining_ids),
+                )
+            elif "interfaces" in network_section:
+                del network_section["interfaces"]
+            if updater.has_section(interface_id):
+                del updater[interface_id]
+            self._write_atomically(updater)
+            return self.get_network_interfaces()
         except ConfigurationValidationError:
             raise
         except (OSError, configparser.Error, UnicodeError) as error:
@@ -105,6 +204,118 @@ class ConfigurationService:
                 f"Could not read configuration file {self._config_path}"
             ) from error
         return parser
+
+    def _read_updater(self) -> ConfigUpdater:
+        updater = ConfigUpdater()
+        if self._config_path.exists():
+            updater.read(str(self._config_path), encoding="utf-8")
+        return updater
+
+    def _network_interfaces_from_parser(
+        self, parser: configparser.ConfigParser
+    ) -> list[dict[str, str]]:
+        interfaces = []
+        for interface_id in dict.fromkeys(self._network_interface_ids(parser)):
+            interface_name = parser.get(
+                interface_id,
+                "interface",
+                fallback="",
+            ).strip()
+            name = parser.get(
+                interface_id,
+                "name",
+                fallback=interface_name,
+            ).strip() or interface_name
+            interfaces.append({
+                "id": interface_id,
+                "interface": interface_name,
+                "name": name,
+            })
+        return interfaces
+
+    def _validate_network_interface(self, payload: Any) -> dict[str, str]:
+        if (
+            not isinstance(payload, dict)
+            or set(payload) != {"interface", "name", "type"}
+            or not all(isinstance(value, str) for value in payload.values())
+        ):
+            raise ConfigurationValidationError(
+                "An interface, display name, and NetworkManager type are required."
+            )
+
+        interface_name = payload["interface"].strip()
+        if (
+            not _NETWORK_INTERFACE_NAME.fullmatch(interface_name)
+            or interface_name.lower() == "lo"
+        ):
+            raise ConfigurationValidationError(
+                "A valid non-loopback network interface name is required."
+            )
+
+        name = self._validate_network_interface_label(payload["name"])
+        network_type = _NETWORK_INTERFACE_TYPES.get(payload["type"])
+        if network_type is None:
+            raise ConfigurationValidationError(
+                "Only Ethernet and wireless interfaces can be monitored."
+            )
+        return {
+            "interface": interface_name,
+            "name": name,
+            "type": network_type,
+        }
+
+    @staticmethod
+    def _validate_network_interface_label(value: Any) -> str:
+        if not isinstance(value, str):
+            raise ConfigurationValidationError(
+                "The network interface name must be text."
+            )
+        name = value.strip()
+        if (
+            not name
+            or len(name) > 64
+            or any(ord(character) < 32 or ord(character) == 127 for character in name)
+        ):
+            raise ConfigurationValidationError(
+                "The network interface name must contain 1 to 64 printable characters."
+            )
+        return name
+
+    @staticmethod
+    def _validate_network_interface_id(
+        parser: configparser.ConfigParser,
+        interface_id: str,
+    ) -> None:
+        if (
+            not _IDENTIFIER.fullmatch(interface_id)
+            or interface_id not in ConfigurationService._network_interface_ids(parser)
+        ):
+            raise ConfigurationValidationError(
+                "The monitored network interface does not exist."
+            )
+
+    @staticmethod
+    def _new_network_interface_id(
+        parser: configparser.ConfigParser,
+        interface_ids: list[str],
+        network_type: str,
+        interface_name: str,
+    ) -> str:
+        hostname = re.sub(
+            r"[^A-Za-z0-9_.-]+",
+            "-",
+            socket.gethostname().split(".", 1)[0],
+        ).strip(".-")[:64] or "host"
+        base_id = f"{hostname}.network.{network_type}"
+        if base_id not in interface_ids and not parser.has_section(base_id):
+            return base_id
+
+        interface_id = f"{base_id}.{interface_name}"
+        suffix = 2
+        while interface_id in interface_ids or parser.has_section(interface_id):
+            interface_id = f"{base_id}.{interface_name}.{suffix}"
+            suffix += 1
+        return interface_id
 
     def _get_devices(
         self, parser: configparser.ConfigParser, category: str
@@ -505,6 +716,11 @@ class ConfigurationService:
         self, parser: configparser.ConfigParser, category: str
     ) -> list[str]:
         value = parser.get(category, "devices", fallback="").strip()
+        return value.split() if value else []
+
+    @staticmethod
+    def _network_interface_ids(parser: configparser.ConfigParser) -> list[str]:
+        value = parser.get("network", "interfaces", fallback="").strip()
         return value.split() if value else []
 
     def _managed_device_ids(

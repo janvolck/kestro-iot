@@ -434,6 +434,65 @@
         </p>
 
         <div class="network-grid" *ngIf="!networkError">
+        <section class="network-monitor-panel" *ngIf="networkAdminAuthorized">
+          <div class="network-monitor-heading">
+            <div>
+              <h3>Monitored interfaces</h3>
+              <p class="network-help">Choose an interface-bound connection to monitor and give it a display name.</p>
+            </div>
+          </div>
+          <div class="network-monitor-add">
+            <label>
+              Interface
+              <select [(ngModel)]="networkMonitorInterfaceToAdd"
+                      name="networkMonitorInterface"
+                      [disabled]="networkMonitorLoading || networkMonitorSaving
+                        || availableNetworkMonitorConnections.length === 0">
+                <option value="">Select an interface</option>
+                <option *ngFor="let connection of availableNetworkMonitorConnections"
+                        [value]="connection.interface_name">
+                  {{ connection.interface_name }} · {{ networkMonitorTypeLabel(connection.type) }}
+                </option>
+              </select>
+            </label>
+            <button type="button" class="network-add-button"
+                    (click)="addMonitoredNetworkInterface()"
+                    [disabled]="networkMonitorLoading || networkMonitorSaving
+                      || !networkMonitorInterfaceToAdd">
+              {{ networkMonitorSaving ? 'Saving…' : 'Add to monitor' }}
+            </button>
+          </div>
+          <p class="network-help" *ngIf="availableNetworkMonitorConnections.length === 0
+                                       && !networkMonitorLoading">
+            No unmonitored, interface-bound Ethernet or wireless connections are available.
+          </p>
+          <p class="network-help" *ngIf="networkMonitorLoading">Loading monitored interfaces…</p>
+          <div class="network-monitor-entry" *ngFor="let monitor of monitoredNetworkInterfaces">
+            <span>{{ monitor.interface }}</span>
+            <label>
+              Display name
+              <input type="text" [(ngModel)]="monitor.name"
+                     [name]="'networkMonitorName-' + monitor.id"
+                     maxlength="64" [disabled]="networkMonitorSaving">
+            </label>
+            <div class="network-monitor-actions network-actions">
+              <button type="button" class="network-add-button"
+                      (click)="saveMonitoredNetworkInterface(monitor)"
+                      [disabled]="networkMonitorSaving || !monitor.name.trim()">
+                Save name
+              </button>
+              <button type="button" class="delete-button"
+                      (click)="removeMonitoredNetworkInterface(monitor)"
+                      [disabled]="networkMonitorSaving">
+                Remove
+              </button>
+            </div>
+          </div>
+          <p class="network-monitor-message" [class.error]="networkMonitorError"
+             *ngIf="networkMonitorMessage" [attr.role]="networkMonitorError ? 'alert' : 'status'">
+            {{ networkMonitorMessage }}
+          </p>
+        </section>
         <ng-template #networkConnectionEditor>
           <h3>{{ networkCreating ? 'New connection' : selectedNetworkConnection?.id || 'Edit connection' }}</h3>
           <label *ngIf="networkCreating">
@@ -585,7 +644,15 @@
                           (click)="activateNetworkConnection(connection); $event.stopPropagation()">
                     {{ networkActivatingUuid === connection.uuid ? 'Activating…' : 'Activate' }}
                   </button>
-                  <strong>{{ connection.interface_name || 'Any interface' }}</strong>
+                  <span class="network-interface-label"
+                        [class.monitored]="!!connection.monitor_name"
+                        [attr.title]="connection.monitor_name
+                          ? 'Monitored as ' + connection.monitor_name : null">
+                    {{ connection.interface_name || 'Any interface' }}
+                    <small *ngIf="connection.monitor_name">
+                      Monitored: {{ connection.monitor_name }}
+                    </small>
+                  </span>
                 </span>
               </span>
               <span class="network-row-ip-labels">

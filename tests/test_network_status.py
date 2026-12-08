@@ -1,5 +1,6 @@
 import asyncio
 import unittest
+from configparser import ConfigParser
 from unittest.mock import patch
 
 from flask import Flask
@@ -61,6 +62,11 @@ class FakeIPv4Config:
 class StubNetworkService:
     activated_uuid = None
 
+    def monitored_interface(self, interface_name):
+        if interface_name == "wlan0":
+            return {"id": "odroidc4.network.wireless", "name": "wifi"}
+        return None
+
     async def connections(self):
         return [
             {
@@ -107,6 +113,7 @@ class NetworkStatusRouteTests(unittest.TestCase):
                     "interface_name": "wlan0",
                     "active": True,
                     "ip_addresses": ["192.168.1.12"],
+                    "monitor_name": "wifi",
                 }
             ],
         )
@@ -127,6 +134,40 @@ class NetworkStatusRouteTests(unittest.TestCase):
 
 
 class NetworkServiceActivationTests(unittest.TestCase):
+    def test_loads_and_replaces_monitored_interfaces(self) -> None:
+        with patch.object(
+            network_service_module.sdbus,
+            "sd_bus_open_system",
+            return_value=FakeBus(),
+        ):
+            service = NetworkService()
+            configuration = ConfigParser()
+            configuration.read_string(
+                "[network]\n"
+                "interfaces = odroidc4.network.ethernet\n"
+                "\n"
+                "[odroidc4.network.ethernet]\n"
+                "interface = end0\n"
+                "name = lan\n"
+            )
+            service.load_config(configuration)
+
+            self.assertEqual(
+                service.monitored_interface("end0"),
+                {"id": "odroidc4.network.ethernet", "name": "lan"},
+            )
+
+            service.set_monitored_interfaces([{
+                "id": "odroidc4.network.wireless",
+                "interface": "wlan0",
+                "name": "wifi",
+            }])
+            self.assertIsNone(service.monitored_interface("end0"))
+            self.assertEqual(
+                service.monitored_interface("wlan0"),
+                {"id": "odroidc4.network.wireless", "name": "wifi"},
+            )
+
     def test_activates_profile_resolved_by_uuid(self) -> None:
         FakeNetworkManager.activated_path = None
         with patch.object(

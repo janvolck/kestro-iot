@@ -58,6 +58,12 @@ beside the interface name. The loopback (`lo`) connection is labeled read-only
 and cannot be edited or deleted. Collapse or expand the Network connections
 table from its heading.
 
+In admin mode, the Monitored interfaces panel can add interface-bound Ethernet
+or wireless connections to monitoring, rename them, or remove them. Monitors
+are stored under `[network] interfaces` and their sections use IDs such as
+`<hostname>.network.ethernet` or `<hostname>.network.wireless`. Monitored
+interfaces are highlighted in the connections overview.
+
 The HTTP dashboard is advertised as a `_http._tcp.local` mDNS service on
 active, non-loopback interfaces. The systemd/Waitress service advertises port
 8080; the development entrypoints advertise port 5000. The advertisement is

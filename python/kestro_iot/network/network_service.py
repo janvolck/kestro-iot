@@ -37,24 +37,48 @@ class NetworkService:
         self.__log.debug("NetworkService instance destroyed")
 
     def load_config(self, config: ConfigParser):
+        interfaces = []
         if config.has_option("network", "interfaces"):
-            interfaces = config.get("network", "interfaces")
-            for interface in interfaces.split(" "):
+            interface_ids = config.get("network", "interfaces")
+            for interface_id in interface_ids.split():
                 iface = None
                 name = None
 
-                if config.has_option(interface, "interface"):
-                    iface = config.get(interface, "interface")
-                    name = config.get(interface, "interface")
+                if config.has_option(interface_id, "interface"):
+                    iface = config.get(interface_id, "interface")
+                    name = iface
 
-                if config.has_option(interface, "name"):
-                    name = config.get(interface, "name")
+                if config.has_option(interface_id, "name"):
+                    name = config.get(interface_id, "name")
 
                 if iface:
-                    self._ifaces[interface] = iface
+                    interfaces.append({
+                        "id": interface_id,
+                        "interface": iface,
+                        "name": name or iface,
+                    })
+        self.set_monitored_interfaces(interfaces)
 
-                if name:
-                    self._iface_names[interface] = name
+    def set_monitored_interfaces(self, interfaces: List[Dict[str, str]]) -> None:
+        self._ifaces = {
+            entry["id"]: entry["interface"]
+            for entry in interfaces
+            if entry.get("interface")
+        }
+        self._iface_names = {
+            entry["id"]: entry["name"]
+            for entry in interfaces
+            if entry.get("interface") and entry.get("name")
+        }
+
+    def monitored_interface(self, interface_name: str) -> Optional[Dict[str, str]]:
+        for monitor_id, monitored_interface in self._ifaces.items():
+            if monitored_interface == interface_name:
+                return {
+                    "id": monitor_id,
+                    "name": self._iface_names.get(monitor_id, monitored_interface),
+                }
+        return None
 
     @staticmethod
     def _plain_value(value: Any) -> Any:

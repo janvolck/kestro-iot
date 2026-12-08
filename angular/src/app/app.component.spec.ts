@@ -58,9 +58,87 @@ describe('AppComponent', () => {
     login.flush(null);
 
     httpMock.expectOne('/api/kestro/network').flush([]);
+    httpMock.expectOne('/api/kestro/configuration/network/interfaces').flush([]);
     expect(fixture.componentInstance.networkAdminAuthorized).toBeTrue();
     expect(fixture.componentInstance.networkAdminPassword).toBe('');
     expect(fixture.componentInstance.showUserMenu).toBeFalse();
+    fixture.destroy();
+  });
+
+  it('adds, renames, and removes monitored network interfaces', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const component = fixture.componentInstance;
+    component.networkAdminAuthorized = true;
+    component.networkStatusConnections = [{
+      id: 'Wired',
+      uuid: 'wired-uuid',
+      type: '802-3-ethernet',
+      interface_name: 'end0',
+      active: true,
+      ip_addresses: []
+    }];
+    component.networkMonitorInterfaceToAdd = 'end0';
+
+    component.addMonitoredNetworkInterface();
+    const addRequest = httpMock.expectOne('/api/kestro/configuration/network/interfaces');
+    expect(addRequest.request.method).toBe('POST');
+    expect(addRequest.request.body).toEqual({
+      interface: 'end0',
+      name: 'end0',
+      type: '802-3-ethernet'
+    });
+    addRequest.flush([{
+      id: 'odroidc4.network.ethernet',
+      interface: 'end0',
+      name: 'end0'
+    }]);
+    expect(component.networkStatusConnections[0].monitor_name).toBe('end0');
+
+    const monitor = component.monitoredNetworkInterfaces[0];
+    monitor.name = 'lan';
+    component.saveMonitoredNetworkInterface(monitor);
+    const renameRequest = httpMock.expectOne(
+      '/api/kestro/configuration/network/interfaces/odroidc4.network.ethernet'
+    );
+    expect(renameRequest.request.method).toBe('PUT');
+    expect(renameRequest.request.body).toEqual({ name: 'lan' });
+    renameRequest.flush([{
+      id: monitor.id,
+      interface: 'end0',
+      name: 'lan'
+    }]);
+    expect(component.networkStatusConnections[0].monitor_name).toBe('lan');
+
+    component.removeMonitoredNetworkInterface(monitor);
+    const removeRequest = httpMock.expectOne(
+      '/api/kestro/configuration/network/interfaces/odroidc4.network.ethernet'
+    );
+    expect(removeRequest.request.method).toBe('DELETE');
+    removeRequest.flush([]);
+    expect(component.networkStatusConnections[0].monitor_name).toBeNull();
+    fixture.destroy();
+  });
+
+  it('marks monitored interfaces in the network connections overview', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.componentInstance.networkStatusConnections = [{
+      id: 'Wired',
+      uuid: 'wired-uuid',
+      type: '802-3-ethernet',
+      interface_name: 'end0',
+      active: true,
+      ip_addresses: [],
+      monitor_name: 'lan'
+    }];
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/network/session')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+
+    const label = (fixture.nativeElement as HTMLElement)
+      .querySelector('.network-interface-label.monitored');
+    expect(label?.textContent).toContain('end0');
+    expect(label?.textContent).toContain('Monitored: lan');
     fixture.destroy();
   });
 
@@ -546,6 +624,7 @@ describe('AppComponent', () => {
     httpMock.expectOne('/api/kestro/network/session').flush(null);
     expect(fixture.componentInstance.networkAdminAuthorized).toBeTrue();
     httpMock.expectOne('/api/kestro/network').flush([]);
+    httpMock.expectOne('/api/kestro/configuration/network/interfaces').flush([]);
 
     tick();
     httpMock.expectOne('/api/kestro/status').flush({

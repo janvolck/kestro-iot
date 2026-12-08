@@ -130,6 +130,17 @@ h1 { margin-bottom: 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04
 .save-message { color: var(--accent); font-size: 11px; }
 .save-message.error { color: var(--danger); }
 .module-error, .error-message { margin: 15px 0 0; color: var(--danger); font-size: 11px; line-height: 1.5; }
+.network-monitor-panel { padding: 17px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
+.network-monitor-panel label { display: grid; gap: 6px; color: var(--text-secondary); font-size: 10px; font-weight: 650; }
+.network-monitor-panel select, .network-monitor-panel input { width: 100%; min-width: 0; height: 34px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface); color: var(--text-primary); padding: 0 9px; font: inherit; }
+.network-monitor-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 13px; }
+.network-monitor-entry { display: grid; grid-template-columns: auto minmax(150px, 1fr) auto; align-items: end; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider); }
+.network-monitor-actions { gap: 8px; margin-top: 0; }
+.network-monitor-message { margin: 12px 0 0; color: var(--accent); font-size: 10px; }
+.network-monitor-message.error { color: var(--danger); }
+.network-interface-label { display: inline-flex; flex-direction: column; align-items: flex-end; padding: 4px 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-subtle); color: var(--text-primary); font-size: 10px; font-weight: 650; }
+.network-interface-label.monitored { border-color: var(--success); background: var(--success-soft); color: var(--success); }
+.network-interface-label small { margin: 2px 0 0; color: var(--success); font-size: 8px; font-weight: 750; }
 
 @media (max-width: 700px) {
   .dashboard { padding: 0 19px; }
@@ -140,6 +151,8 @@ h1 { margin-bottom: 8px; font-size: clamp(26px, 4vw, 36px); letter-spacing: -.04
   .device-card { width: 100%; }
   .device-card strong { max-width: 100%; }
   .detail-grid { grid-template-columns: 1fr; }
+  .network-monitor-add, .network-monitor-entry { grid-template-columns: 1fr; }
+  .network-monitor-actions { flex-wrap: wrap; }
 }
 
 @media (max-width: 420px) {

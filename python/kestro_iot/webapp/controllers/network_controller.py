@@ -169,17 +169,23 @@ def network_connections_status() -> Response:
     service = _get_network_service()
     try:
         connections = asyncio.run(service.connections())
-        return jsonify([
-            {
+        statuses = []
+        for connection in connections:
+            monitored_interface = service.monitored_interface(
+                connection["interface_name"]
+            )
+            statuses.append({
                 "id": connection["id"],
                 "uuid": connection["uuid"],
                 "type": connection["type"],
                 "interface_name": connection["interface_name"],
                 "active": connection["active"],
                 "ip_addresses": connection["ip_addresses"],
-            }
-            for connection in connections
-        ])
+                "monitor_name": (
+                    monitored_interface["name"] if monitored_interface else None
+                ),
+            })
+        return jsonify(statuses)
     except Exception as error:
         logger.warning(
             "Could not retrieve NetworkManager connection status: %s",

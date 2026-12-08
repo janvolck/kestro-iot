@@ -373,6 +373,13 @@ interface NetworkConnectionStatus {
   interface_name: string;
   active: boolean;
   ip_addresses: string[];
+  monitor_name?: string | null;
+}
+
+interface MonitoredNetworkInterface {
+  id: string;
+  interface: string;
+  name: string;
 }
 
 interface PinStatus {
@@ -461,6 +468,12 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   pinStatuses: PinStatus[] = [];
   networkStatusConnections: NetworkConnectionStatus[] = [];
   networkConnections: NetworkConnection[] = [];
+  monitoredNetworkInterfaces: MonitoredNetworkInterface[] = [];
+  networkMonitorInterfaceToAdd = '';
+  networkMonitorLoading = false;
+  networkMonitorSaving = false;
+  networkMonitorMessage = '';
+  networkMonitorError = false;
   selectedNetworkConnection: NetworkConnection | null = null;
   networkExpanded = true;
 
@@ -877,6 +890,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private refreshNetworkConnections(): void {
+    this.refreshNetworkMonitors();
     this.http.get<NetworkConnection[]>('/api/kestro/network')
       .subscribe({
         next: (connections) => {
@@ -892,6 +906,80 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
           this.networkConfigError = true;
         }
       });
+  }
+
+  private refreshNetworkMonitors(): void {
+    this.networkMonitorLoading = true;
+    this.networkMonitorError = false;
+    this.networkMonitorMessage = '';
+    this.http.get<MonitoredNetworkInterface[]>(
+      '/api/kestro/configuration/network/interfaces'
+    ).pipe(finalize(() => this.networkMonitorLoading = false)).subscribe({
+      next: (interfaces) => {
+        if (!this.networkAdminAuthorized) {
+          return;
+        }
+        this.monitoredNetworkInterfaces = interfaces;
+        this.applyMonitoredNetworkInterfaces();
+        if (!this.availableNetworkMonitorConnections.some(
+          (connection) => connection.interface_name === this.networkMonitorInterfaceToAdd
+        )) {
+          this.networkMonitorInterfaceToAdd = '';
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          this.expireNetworkAdminSession();
+          return;
+        }
+        this.networkMonitorError = true;
+        this.networkMonitorMessage =
+          `Could not load monitored interfaces: ${this.networkRequestError(error)}`;
+      }
+    });
+  }
+
+  private saveNetworkMonitorRequest(
+    request: Observable<MonitoredNetworkInterface[]>,
+    successMessage: string
+  ): void {
+    if (!this.networkAdminAuthorized || this.networkMonitorSaving) {
+      return;
+    }
+
+    this.networkMonitorSaving = true;
+    this.networkMonitorError = false;
+    this.networkMonitorMessage = '';
+    request.pipe(finalize(() => this.networkMonitorSaving = false)).subscribe({
+      next: (interfaces) => {
+        if (!this.networkAdminAuthorized) {
+          return;
+        }
+        this.monitoredNetworkInterfaces = interfaces;
+        this.networkMonitorInterfaceToAdd = '';
+        this.applyMonitoredNetworkInterfaces();
+        this.networkMonitorMessage = successMessage;
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          this.expireNetworkAdminSession();
+          return;
+        }
+        this.networkMonitorError = true;
+        this.networkMonitorMessage =
+          `Could not update monitored interfaces: ${this.networkRequestError(error)}`;
+      }
+    });
+  }
+
+  private applyMonitoredNetworkInterfaces(): void {
+    const namesByInterface = new Map(
+      this.monitoredNetworkInterfaces.map((item) => [item.interface, item.name])
+    );
+    this.networkStatusConnections = this.networkStatusConnections.map((connection) => ({
+      ...connection,
+      monitor_name: namesByInterface.get(connection.interface_name) ?? null
+    }));
   }
 
   private restoreNetworkAdminSession(): void {
@@ -1284,6 +1372,98 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     return connection.id === 'lo' || connection.interface_name === 'lo';
   }
 
+  get availableNetworkMonitorConnections(): NetworkConnectionStatus[] {
+    const monitoredInterfaces = new Set(
+      this.monitoredNetworkInterfaces.map((item) => item.interface)
+    );
+    const availableInterfaces = new Set<string>();
+
+    return this.networkStatusConnections.filter((connection) => {
+      const interfaceName = connection.interface_name;
+      if (
+        !interfaceName
+        || this.isNetworkConnectionReadOnly(connection)
+        || monitoredInterfaces.has(interfaceName)
+        || !!connection.monitor_name
+        || availableInterfaces.has(interfaceName)
+        || !this.networkMonitorTypeLabel(connection.type)
+      ) {
+        return false;
+      }
+
+      availableInterfaces.add(interfaceName);
+      return true;
+    });
+  }
+
+  networkMonitorTypeLabel(type: string): string {
+    if (type === '802-3-ethernet' || type === 'ethernet') {
+      return 'Ethernet';
+    }
+    if (type === '802-11-wireless' || type === 'wireless') {
+      return 'Wireless';
+    }
+    return '';
+  }
+
+  addMonitoredNetworkInterface(): void {
+    if (!this.networkAdminAuthorized || this.networkMonitorSaving) {
+      return;
+    }
+
+    const connection = this.availableNetworkMonitorConnections.find(
+      (item) => item.interface_name === this.networkMonitorInterfaceToAdd
+    );
+    if (!connection) {
+      this.networkMonitorError = true;
+      this.networkMonitorMessage = 'Select an available network interface.';
+      return;
+    }
+
+    this.saveNetworkMonitorRequest(
+      this.http.post<MonitoredNetworkInterface[]>(
+        '/api/kestro/configuration/network/interfaces',
+        {
+          interface: connection.interface_name,
+          name: connection.interface_name,
+          type: connection.type
+        }
+      ),
+      'Network interface added to monitoring'
+    );
+  }
+
+  saveMonitoredNetworkInterface(monitor: MonitoredNetworkInterface): void {
+    if (!this.networkAdminAuthorized || this.networkMonitorSaving) {
+      return;
+    }
+
+    const name = monitor.name.trim();
+    if (!name) {
+      this.networkMonitorError = true;
+      this.networkMonitorMessage = 'A display name is required.';
+      return;
+    }
+
+    monitor.name = name;
+    this.saveNetworkMonitorRequest(
+      this.http.put<MonitoredNetworkInterface[]>(
+        `/api/kestro/configuration/network/interfaces/${encodeURIComponent(monitor.id)}`,
+        { name }
+      ),
+      'Monitor name saved'
+    );
+  }
+
+  removeMonitoredNetworkInterface(monitor: MonitoredNetworkInterface): void {
+    this.saveNetworkMonitorRequest(
+      this.http.delete<MonitoredNetworkInterface[]>(
+        `/api/kestro/configuration/network/interfaces/${encodeURIComponent(monitor.id)}`
+      ),
+      'Network interface removed from monitoring'
+    );
+  }
+
   activateNetworkConnection(connection: NetworkConnectionStatus): void {
     if (connection.active || this.networkActivatingUuid !== null) {
       return;
@@ -1560,5 +1740,11 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.networkDeleting = false;
     this.networkSaveMessage = '';
     this.networkDeleteMessage = '';
+    this.monitoredNetworkInterfaces = [];
+    this.networkMonitorInterfaceToAdd = '';
+    this.networkMonitorLoading = false;
+    this.networkMonitorSaving = false;
+    this.networkMonitorMessage = '';
+    this.networkMonitorError = false;
   }
 }

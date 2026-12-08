@@ -2,7 +2,9 @@ import configparser
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from kestro_iot.configuration import configuration_service as configuration_service_module
 from kestro_iot.configuration.configuration_service import (
     ConfigurationService,
     ConfigurationValidationError,
@@ -72,3 +74,77 @@ class PeripheralConfigurationServiceTests(unittest.TestCase):
 
         with self.assertRaises(ConfigurationValidationError):
             self.service.save_configuration(configuration)
+
+    def test_adds_renames_and_removes_network_interfaces(self) -> None:
+        with patch.object(
+            configuration_service_module.socket,
+            "gethostname",
+            return_value="odroidc4",
+        ):
+            ethernet = self.service.add_network_interface({
+                "interface": "end0",
+                "name": "lan",
+                "type": "802-3-ethernet",
+            })[0]
+            wireless = self.service.add_network_interface({
+                "interface": "wlo1",
+                "name": "wifi",
+                "type": "802-11-wireless",
+            })[1]
+            second_ethernet = self.service.add_network_interface({
+                "interface": "end1",
+                "name": "backup",
+                "type": "802-3-ethernet",
+            })[2]
+
+        self.assertEqual(ethernet["id"], "odroidc4.network.ethernet")
+        self.assertEqual(wireless["id"], "odroidc4.network.wireless")
+        self.assertEqual(second_ethernet["id"], "odroidc4.network.ethernet.end1")
+
+        with self.assertRaises(ConfigurationValidationError):
+            self.service.add_network_interface({
+                "interface": "end0",
+                "name": "duplicate",
+                "type": "ethernet",
+            })
+
+        renamed = self.service.rename_network_interface(
+            ethernet["id"],
+            {"name": "wired"},
+        )
+        self.assertEqual(renamed[0]["name"], "wired")
+
+        remaining = self.service.remove_network_interface(wireless["id"])
+        self.assertNotIn(wireless["id"], {entry["id"] for entry in remaining})
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read(self.config_path, encoding="utf-8")
+        self.assertEqual(
+            parser.get("network", "interfaces"),
+            "odroidc4.network.ethernet odroidc4.network.ethernet.end1",
+        )
+        self.assertEqual(parser.get(ethernet["id"], "name"), "wired")
+        self.assertFalse(parser.has_section(wireless["id"]))
+        self.assertEqual(parser.get("mqtt", "host"), "mqtt.kestro.home")
+
+        self.service.remove_network_interface(ethernet["id"])
+        self.assertEqual(
+            self.service.remove_network_interface(second_ethernet["id"]),
+            [],
+        )
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read(self.config_path, encoding="utf-8")
+        self.assertFalse(parser.has_option("network", "interfaces"))
+
+    def test_rejects_loopback_and_invalid_monitor_types(self) -> None:
+        original_contents = self.config_path.read_text(encoding="utf-8")
+        for payload in (
+            {"interface": "lo", "name": "loopback", "type": "802-3-ethernet"},
+            {"interface": "end0", "name": "lan", "type": "bridge"},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(ConfigurationValidationError):
+                    self.service.add_network_interface(payload)
+                self.assertEqual(
+                    self.config_path.read_text(encoding="utf-8"),
+                    original_contents,
+                )
