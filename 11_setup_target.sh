@@ -6,7 +6,7 @@ target_user=$(id -un)
 target_home=$HOME
 python_env="$target_home/.kestro/python"
 # Bump when privileged system dependencies or setup steps change.
-system_setup_version=1
+system_setup_version=2
 # Existing deployments without a marker already have the original setup.
 legacy_system_setup_version=1
 system_setup_version_file="$target_home/.kestro/system-setup-version"

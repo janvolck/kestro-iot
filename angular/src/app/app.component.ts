@@ -305,6 +305,7 @@ interface PeripheralLiveReading {
 }
 
 interface PeripheralDeviceView extends PeripheralDeviceSummary {
+  summaryDetails: PeripheralDeviceDetail[];
   liveReadings: PeripheralLiveReading[];
   resolvedText: string | null;
   statusUnavailable: boolean;
@@ -461,6 +462,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   networkStatusConnections: NetworkConnectionStatus[] = [];
   networkConnections: NetworkConnection[] = [];
   selectedNetworkConnection: NetworkConnection | null = null;
+  networkExpanded = true;
 
   peripheralModules: PeripheralModule[] = [
     { id: 'gpio', name: 'GPIO', description: 'Digital inputs, outputs, and pulse counters', devices: [], deviceDetails: [] },
@@ -1000,6 +1002,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
       if (moduleId === 'gpio') {
         return {
           ...device,
+          summaryDetails: this.formattedDeviceDetails(device),
           liveReadings: this.gpioLiveReadings(device, gpio),
           resolvedText: null,
           statusUnavailable: gpio === null
@@ -1009,6 +1012,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
       if (moduleId === 'sensors') {
         return {
           ...device,
+          summaryDetails: this.formattedDeviceDetails(device),
           liveReadings: this.sensorLiveReadings(device, sensors),
           resolvedText: null,
           statusUnavailable: sensors === null
@@ -1019,6 +1023,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
         && Object.prototype.hasOwnProperty.call(displayStatus, device.id);
       return {
         ...device,
+        summaryDetails: this.formattedDeviceDetails(device),
         liveReadings: [],
         resolvedText: hasDisplayStatus ? displayStatus[device.id] : null,
         statusUnavailable: !hasDisplayStatus
@@ -1106,20 +1111,6 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     return value.charAt(0).toUpperCase() + value.slice(1);
   }
 
-  moduleDeviceCount(module: PeripheralModule): number {
-    return this.peripheralDetailsError ? module.devices.length : module.deviceDetails.length;
-  }
-
-  moduleLiveStatusUnavailable(module: PeripheralModule): boolean {
-    if (module.id === 'gpio') {
-      return this.gpioError;
-    }
-    if (module.id === 'sensors') {
-      return this.sensorError;
-    }
-    return this.displayError || module.deviceDetails.some((device) => device.statusUnavailable);
-  }
-
   formattedDeviceDetails(device: PeripheralDeviceSummary): PeripheralDeviceDetail[] {
     const settings = device.settings;
     const details: PeripheralDeviceDetail[] = [];
@@ -1188,6 +1179,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
       return;
     }
 
+    this.networkExpanded = true;
     this.networkCreating = true;
     this.networkNewType = 'wifi';
     this.networkNewSsid = '';

@@ -71,6 +71,11 @@ describe('AppComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne('/api/kestro/network/session')
       .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
+    });
 
     const compiled = fixture.nativeElement as HTMLElement;
     const toggle = compiled.querySelector<HTMLButtonElement>('.user-menu .logs-toggle');
@@ -289,34 +294,60 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('.health-card strong')?.textContent).toContain('Online');
     expect(compiled.querySelector('.health-detail')?.textContent).toContain('Build #27');
     expect(compiled.querySelector('.device-model')?.textContent).toContain('Hardkernel ODROID-C4');
-    expect(compiled.querySelector('.module-card h3')?.textContent).toContain('GPIO');
+    const peripheralTables = compiled.querySelectorAll('.configuration-category');
+    expect(peripheralTables.length).toBe(3);
+    expect(peripheralTables[0].textContent).toContain('GPIO');
+    expect(peripheralTables[1].textContent).toContain('Sensors');
+    expect(peripheralTables[2].textContent).toContain('Displays');
+    expect(compiled.querySelectorAll('.peripheral-device-row').length).toBe(4);
+    expect(compiled.querySelector('.device-status-label')?.textContent).toContain('Active');
     expect(compiled.textContent).toContain('room.temperature');
     expect(compiled.textContent).toContain('21.5');
-    expect(compiled.textContent).toContain('button');
-    expect(compiled.textContent).toContain('button · Input: High');
     expect(compiled.textContent).toContain('relay · Output: Low');
     expect(compiled.textContent).toContain('Temperature: 21.5 °C');
     expect(compiled.textContent).toContain('Humidity: 50%');
     expect(compiled.textContent).toContain('Voltage: 5 V');
     expect(compiled.textContent).toContain('Current: 0.2 A');
-    const moduleLiveIndicators = compiled.querySelectorAll('.module-live-indicator');
-    expect(moduleLiveIndicators.length).toBe(3);
-    moduleLiveIndicators.forEach((indicator) => {
-      expect(indicator.textContent).toContain('Live');
-    });
     expect(compiled.textContent).toContain('ssd1306');
+    const gpioRow = peripheralTables[0].querySelector<HTMLButtonElement>(
+      '.peripheral-row-toggle'
+    );
+    gpioRow?.click();
+    fixture.detectChanges();
+    expect(compiled.textContent).toContain('button · Input: High');
+    expect(compiled.textContent).toContain('GPIO17 → button');
+
+    const displayRow = peripheralTables[2].querySelector<HTMLButtonElement>(
+      '.peripheral-row-toggle'
+    );
+    displayRow?.click();
+    fixture.detectChanges();
     expect(compiled.textContent).toContain('I²C address: 0x3C');
     expect(compiled.textContent).toContain('Resolution: 128 × 64 px');
     expect(compiled.textContent).toContain('Text template: {{ local_address }}');
     expect(compiled.querySelector('.display-preview')?.textContent?.trim())
       .toBe('Kestro 192.168.1.20');
     expect(compiled.querySelector('.network-section')).not.toBeNull();
+    const networkCollapse = compiled.querySelector<HTMLButtonElement>(
+      '.network-section .section-collapse-toggle'
+    );
+    const networkContent = compiled.querySelector<HTMLDivElement>(
+      '#network-connections-content'
+    );
+    expect(networkCollapse?.getAttribute('aria-expanded')).toBe('true');
+    networkCollapse?.click();
+    fixture.detectChanges();
+    expect(networkCollapse?.getAttribute('aria-expanded')).toBe('false');
+    expect(networkContent?.hidden).toBeTrue();
+    networkCollapse?.click();
+    fixture.detectChanges();
     expect(compiled.textContent).toContain('Home WiFi');
     expect(compiled.textContent).toContain('Active');
     expect(compiled.textContent).toContain('Ethernet');
     expect(compiled.textContent).toContain('Available');
     expect(compiled.querySelector('.network-editor')).toBeNull();
-    expect(compiled.querySelector('app-configuration-panel')).toBeNull();
+    expect(compiled.querySelector('.configuration-device')).toBeNull();
+    expect(compiled.querySelector('app-configuration-panel')).not.toBeNull();
     expect(compiled.querySelector('[role="dialog"]')).toBeNull();
 
     const outputToggle = compiled.querySelector<HTMLButtonElement>('.gpio-output-toggle');
@@ -340,7 +371,7 @@ describe('AppComponent', () => {
 
     const displayDriver = Array.from(
       compiled.querySelectorAll<HTMLButtonElement>('.device-driver')
-    ).find((button) => button.textContent?.trim() === 'ssd1306');
+    ).find((button) => button.getAttribute('aria-label') === 'Show pinout for ssd1306');
     displayDriver?.click();
     fixture.detectChanges();
     expect(compiled.querySelector('.peripheral-pinout-dialog')?.textContent)
@@ -542,6 +573,12 @@ describe('AppComponent', () => {
     httpMock.expectOne('/api/kestro/network').flush([]);
 
     fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
+      gpio: [],
+      sensors: [],
+      displays: []
+    });
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.logs-raw-link')).not.toBeNull();
     fixture.destroy();
   }));
@@ -615,7 +652,9 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const component = fixture.componentInstance;
     component.networkAdminAuthorized = true;
+    component.networkExpanded = false;
     component.startNetworkConnectionCreation();
+    expect(component.networkExpanded).toBeTrue();
     component.selectedNetworkConnection!.id = 'Home Wi-Fi';
     component.networkNewSsid = 'Home';
     component.networkNewPassword = 'secure-password';

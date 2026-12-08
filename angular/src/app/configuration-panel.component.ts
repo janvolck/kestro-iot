@@ -1,5 +1,13 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  SimpleChanges
+} from '@angular/core';
+import { Subscription } from 'rxjs';
 
 type ConfigurationCategoryId = 'gpio' | 'sensors' | 'displays';
 type SettingControl = 'text' | 'number' | 'select';
@@ -16,6 +24,34 @@ interface PeripheralDeviceConfiguration {
   enabled: boolean;
   settings: Record<string, string | number>;
   pins?: GpioPinConfiguration[];
+}
+
+interface PeripheralLiveReading {
+  label: string;
+  value: string;
+}
+
+interface PeripheralDeviceSummary {
+  id: string;
+  type: string;
+  settings: Record<string, string>;
+  pins?: GpioPinConfiguration[];
+  summaryDetails?: { label: string; value: string }[];
+  liveReadings?: PeripheralLiveReading[];
+  resolvedText?: string | null;
+  statusUnavailable?: boolean;
+}
+
+interface PeripheralModuleSummary {
+  id: ConfigurationCategoryId;
+  devices: string[];
+  deviceDetails: PeripheralDeviceSummary[];
+}
+
+interface PeripheralDeviceRow extends PeripheralDeviceConfiguration {
+  liveReadings?: PeripheralLiveReading[];
+  resolvedText?: string | null;
+  statusUnavailable?: boolean;
 }
 
 interface ConfigurationCategory {
@@ -36,9 +72,12 @@ interface SettingField {
   templateUrl: './configuration-panel.component.html',
   styleUrls: ['./configuration-panel.component.css']
 })
-export class ConfigurationPanelComponent implements OnInit {
+export class ConfigurationPanelComponent implements OnChanges {
   @Output() readonly sessionExpired = new EventEmitter<void>();
   @Output() readonly pinoutRequested = new EventEmitter<string>();
+
+  @Input() modules: PeripheralModuleSummary[] = [];
+  @Input() adminAuthorized = false;
 
   private readonly settingFieldsCache = new WeakMap<
     PeripheralDeviceConfiguration,
@@ -49,15 +88,22 @@ export class ConfigurationPanelComponent implements OnInit {
       fields: SettingField[];
     }
   >();
+  private configurationRequest: Subscription | null = null;
 
-  loading = true;
+  loading = false;
   saving = false;
   message = '';
   messageIsError = false;
+  configurationError = false;
   displayPropertiesVisibleFor: PeripheralDeviceConfiguration | null = null;
   displayPropertiesLoading = false;
   displayPropertiesError = '';
   displayProperties: { name: string; value: string }[] = [];
+  expandedDeviceIds: Record<ConfigurationCategoryId, string | null> = {
+    gpio: null,
+    sensors: null,
+    displays: null
+  };
 
   private readonly boardGpioHardwarePins = Array.from(
     { length: 128 },
@@ -98,11 +144,44 @@ export class ConfigurationPanelComponent implements OnInit {
 
   constructor(private readonly http: HttpClient) {}
 
-  ngOnInit(): void {
-    this.http.get<Record<ConfigurationCategoryId, PeripheralDeviceConfiguration[]>>(
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!changes['adminAuthorized']) {
+      return;
+    }
+
+    if (this.adminAuthorized) {
+      this.loadConfiguration();
+      return;
+    }
+
+    this.configurationRequest?.unsubscribe();
+    this.configurationRequest = null;
+    this.categories = this.categories.map((category) => ({
+      ...category,
+      devices: []
+    }));
+    this.expandedDeviceIds = { gpio: null, sensors: null, displays: null };
+    this.displayPropertiesVisibleFor = null;
+    this.configurationError = false;
+    this.loading = false;
+    this.saving = false;
+    this.message = '';
+    this.messageIsError = false;
+  }
+
+  private loadConfiguration(): void {
+    this.configurationRequest?.unsubscribe();
+    this.loading = true;
+    this.configurationError = false;
+    this.message = '';
+    this.messageIsError = false;
+    this.configurationRequest = this.http.get<
+      Record<ConfigurationCategoryId, PeripheralDeviceConfiguration[]>
+    >(
       '/api/kestro/configuration/peripherals'
     ).subscribe({
       next: (configuration) => {
+        this.configurationRequest = null;
         this.categories = this.categories.map((category) => ({
           ...category,
           devices: configuration[category.id] ?? []
@@ -110,7 +189,9 @@ export class ConfigurationPanelComponent implements OnInit {
         this.loading = false;
       },
       error: (error: HttpErrorResponse) => {
+        this.configurationRequest = null;
         this.loading = false;
+        this.configurationError = true;
         this.messageIsError = true;
         this.message = 'Could not load peripheral configuration.';
         if (error.status === 401) {
@@ -118,6 +199,69 @@ export class ConfigurationPanelComponent implements OnInit {
         }
       }
     });
+  }
+
+  devicesFor(category: ConfigurationCategory): PeripheralDeviceRow[] {
+    if (this.adminAuthorized && !this.loading && !this.configurationError) {
+      return category.devices;
+    }
+
+    const module = this.modules.find((item) => item.id === category.id);
+    if (module?.deviceDetails.length) {
+      return module.deviceDetails.map((device) => ({
+        ...device,
+        enabled: true,
+        settings: device.settings
+      }));
+    }
+
+    return (module?.devices ?? []).map((id) => ({
+      id,
+      type: '',
+      enabled: true,
+      settings: {},
+      pins: [],
+      statusUnavailable: true
+    }));
+  }
+
+  liveDevice(categoryId: ConfigurationCategoryId, deviceId: string): PeripheralDeviceSummary | undefined {
+    return this.modules
+      .find((module) => module.id === categoryId)
+      ?.deviceDetails.find((device) => device.id === deviceId);
+  }
+
+  deviceIsActive(category: ConfigurationCategory, device: PeripheralDeviceRow): boolean {
+    if (this.adminAuthorized && !this.loading && !this.configurationError) {
+      return category.devices.find((item) => item.id === device.id)?.enabled ?? false;
+    }
+    return true;
+  }
+
+  settingEntries(device: PeripheralDeviceRow): { name: string; value: string }[] {
+    return Object.entries(device.settings).map(([name, value]) => ({
+      name: name.replace(/_/g, ' '),
+      value: String(value)
+    }));
+  }
+
+  toggleDeviceRow(category: ConfigurationCategory, device: PeripheralDeviceRow): void {
+    this.expandedDeviceIds[category.id] =
+      this.expandedDeviceIds[category.id] === device.id ? null : device.id;
+  }
+
+  updateDeviceId(
+    category: ConfigurationCategory,
+    device: PeripheralDeviceConfiguration,
+    id: string
+  ): void {
+    device.id = id;
+    this.expandedDeviceIds[category.id] = id;
+    this.message = '';
+  }
+
+  trackByDeviceIndex(index: number, _device: PeripheralDeviceRow): number {
+    return index;
   }
 
   addDevice(category: ConfigurationCategory): void {
@@ -130,6 +274,8 @@ export class ConfigurationPanelComponent implements OnInit {
       settings: this.defaultSettings(category.id, type),
       ...(category.id === 'gpio' ? { pins: [] } : {})
     });
+    this.expandedDeviceIds[category.id] = id;
+    this.expandedCategories[category.id] = true;
     this.message = '';
   }
 
@@ -172,7 +318,11 @@ export class ConfigurationPanelComponent implements OnInit {
   }
 
   removeDevice(category: ConfigurationCategory, index: number): void {
+    const removed = category.devices[index];
     category.devices.splice(index, 1);
+    if (removed && this.expandedDeviceIds[category.id] === removed.id) {
+      this.expandedDeviceIds[category.id] = null;
+    }
     this.message = '';
   }
 

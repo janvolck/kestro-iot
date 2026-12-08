@@ -326,93 +326,12 @@
       </p>
     </section>
 
-    <section class="section" aria-labelledby="peripherals-title">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">HARDWARE</p>
-          <h2 id="peripherals-title">Peripheral modules</h2>
-        </div>
-        <span class="updated" *ngIf="lastChecked">Updated {{ lastChecked | date:'shortTime' }}</span>
-      </div>
-
-      <p class="error-message" *ngIf="peripheralError" role="alert">
-        Could not load configured peripherals. Check the application API and try again.
-      </p>
-      <p class="error-message" *ngIf="peripheralDetailsError && !peripheralError" role="alert">
-        Device details are unavailable; showing device names only.
-      </p>
-
-      <div class="module-grid">
-        <article class="module-card" *ngFor="let module of peripheralModules">
-          <div class="module-heading">
-            <span class="module-symbol" aria-hidden="true">{{ module.id === 'gpio' ? '↗' : module.id === 'sensors' ? '◉' : '▤' }}</span>
-            <span class="module-count" *ngIf="!peripheralError" [class.configured]="moduleDeviceCount(module) > 0">
-              {{ moduleDeviceCount(module) }} {{ moduleDeviceCount(module) === 1 ? 'device' : 'devices' }}
-            </span>
-            <span class="module-count" *ngIf="peripheralError">Unavailable</span>
-            <span class="live-indicator module-live-indicator"
-                  *ngIf="!peripheralError && moduleDeviceCount(module) > 0"
-                  [class.unavailable]="moduleLiveStatusUnavailable(module)">
-              <span class="status-dot"></span>
-              {{ moduleLiveStatusUnavailable(module) ? 'Unavailable' : 'Live' }}
-            </span>
-          </div>
-          <h3>{{ module.name }}</h3>
-          <p class="module-description">{{ module.description }}</p>
-          <p class="module-error" *ngIf="peripheralError">Configuration unavailable</p>
-          <ul class="device-list" *ngIf="!peripheralError && moduleDeviceCount(module) > 0">
-            <ng-container *ngIf="!peripheralDetailsError && module.deviceDetails.length > 0; else basicDeviceList">
-              <li *ngFor="let device of module.deviceDetails">
-                <div class="device-summary-heading">
-                  <strong>{{ device.id }}</strong>
-                  <button type="button" class="device-driver pinout-link"
-                          (click)="openPeripheralPinout(device.type, device)">
-                    {{ device.type }}
-                  </button>
-                </div>
-                <div class="device-summary-details" *ngIf="formattedDeviceDetails(device).length">
-                  <span *ngFor="let detail of formattedDeviceDetails(device)">
-                    {{ detail.label }}: {{ detail.value }}
-                  </span>
-                </div>
-                <div class="device-summary-details" *ngIf="device.pins?.length">
-                  <span *ngFor="let pin of device.pins">
-                    {{ pin.pin }} → {{ pin.id }}<ng-container *ngIf="pin.settings['mode']"> · {{ pin.settings['mode'] }}</ng-container>
-                  </span>
-                </div>
-                <div class="device-live-status" *ngIf="!peripheralDetailsError">
-                  <p class="device-live-unavailable" *ngIf="device.statusUnavailable">
-                    Live status unavailable.
-                  </p>
-                  <span class="display-preview-label"
-                        *ngIf="module.id === 'displays' && !device.statusUnavailable">
-                    Resolved display text
-                  </span>
-                  <pre class="display-preview"
-                       *ngIf="module.id === 'displays' && !device.statusUnavailable">{{ device.resolvedText === null ? 'Waiting for display update…' : device.resolvedText }}</pre>
-                  <div class="device-summary-details"
-                       *ngIf="module.id !== 'displays' && !device.statusUnavailable && device.liveReadings.length">
-                    <span *ngFor="let reading of device.liveReadings">
-                      {{ reading.label }}: <strong>{{ reading.value }}</strong>
-                    </span>
-                  </div>
-                  <p class="empty-state"
-                     *ngIf="module.id !== 'displays' && !device.statusUnavailable && !device.liveReadings.length">
-                    No live values reported yet.
-                  </p>
-                </div>
-              </li>
-            </ng-container>
-            <ng-template #basicDeviceList>
-              <li *ngFor="let device of module.devices">{{ device }}</li>
-            </ng-template>
-          </ul>
-          <p class="empty-state" *ngIf="!peripheralError && moduleDeviceCount(module) === 0">
-            {{ lastChecked ? 'No configured devices reported.' : 'Loading configuration…' }}
-          </p>
-        </article>
-      </div>
-    </section>
+    <p class="error-message" *ngIf="peripheralError" role="alert">
+      Could not load configured peripherals. Check the application API and try again.
+    </p>
+    <p class="error-message" *ngIf="peripheralDetailsError && !peripheralError" role="alert">
+      Device details are unavailable; showing device names only.
+    </p>
 
     <section class="detail-grid" aria-label="Peripheral readings and GPIO status">
       <article class="detail-card">
@@ -479,7 +398,8 @@
       </article>
     </section>
 
-    <app-configuration-panel *ngIf="networkAdminAuthorized"
+    <app-configuration-panel [modules]="peripheralModules"
+                             [adminAuthorized]="networkAdminAuthorized"
                              (pinoutRequested)="openPeripheralPinout($event)"
                              (sessionExpired)="onConfigurationSessionExpired()">
     </app-configuration-panel>
@@ -488,7 +408,15 @@
       <div class="section-heading">
         <div>
           <p class="eyebrow">NETWORK MANAGER</p>
-          <h2 id="network-title">Network connections</h2>
+          <h2 id="network-title">
+            <button type="button" class="section-collapse-toggle"
+                    [attr.aria-expanded]="networkExpanded"
+                    aria-controls="network-connections-content"
+                    (click)="networkExpanded = !networkExpanded">
+              <span>Network connections</span>
+              <span class="section-chevron" aria-hidden="true"></span>
+            </button>
+          </h2>
         </div>
         <div class="network-heading-actions">
           <span class="live-indicator" *ngIf="!networkError"><span class="status-dot"></span>Live</span>
@@ -500,11 +428,12 @@
         </div>
       </div>
 
-      <p class="error-message" *ngIf="networkError" role="alert">
-        NetworkManager connections are unavailable.
-      </p>
+      <div id="network-connections-content" [hidden]="!networkExpanded">
+        <p class="error-message" *ngIf="networkError" role="alert">
+          NetworkManager connections are unavailable.
+        </p>
 
-      <div class="network-grid" *ngIf="!networkError">
+        <div class="network-grid" *ngIf="!networkError">
         <ng-template #networkConnectionEditor>
           <h3>{{ networkCreating ? 'New connection' : selectedNetworkConnection?.id || 'Edit connection' }}</h3>
           <label *ngIf="networkCreating">
@@ -701,6 +630,7 @@
         <p class="error-message network-config-error" *ngIf="networkConfigError" role="alert">
           Network connection settings are unavailable.
         </p>
+        </div>
       </div>
     </section>
   </main>

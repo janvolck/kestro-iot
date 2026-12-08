@@ -18,6 +18,7 @@ describe('ConfigurationPanelComponent', () => {
 
   it('loads structured peripheral settings and saves them for an explicit restart', () => {
     const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    fixture.componentInstance.adminAuthorized = true;
     fixture.detectChanges();
 
     httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
@@ -32,12 +33,29 @@ describe('ConfigurationPanelComponent', () => {
           settings: { mode: 'output', value: 'false' }
         }]
       }],
-      sensors: [],
+      sensors: [{
+        id: 'room',
+        type: 'dht22',
+        enabled: false,
+        settings: { pin: 'd4' }
+      }],
       displays: []
     });
     fixture.detectChanges();
+    const gpioRow = fixture.nativeElement.querySelector(
+      '.configuration-category:first-of-type .peripheral-row-toggle'
+    ) as HTMLButtonElement;
+    gpioRow.click();
+    fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('room.light');
+    const expandedGpioRow = gpioRow.closest('.peripheral-device-row') as HTMLElement;
+    expect(expandedGpioRow.querySelector('.device-status-label')?.textContent)
+      .toContain('Active');
+    expect(expandedGpioRow.querySelector('.configuration-device')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector(
+      '.configuration-category:nth-of-type(2) .device-status-label'
+    )?.textContent).toContain('Disabled');
     expect(fixture.nativeElement.textContent).toContain('Changes require an application restart');
     const pinoutButtons = fixture.nativeElement.querySelectorAll(
       '.supported-driver-pinout'
@@ -105,6 +123,7 @@ describe('ConfigurationPanelComponent', () => {
 
   it('shows available display property names and their current values', () => {
     const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    fixture.componentInstance.adminAuthorized = true;
     fixture.detectChanges();
     httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
       gpio: [],
@@ -116,6 +135,11 @@ describe('ConfigurationPanelComponent', () => {
         settings: { text_format: '' }
       }]
     });
+    fixture.detectChanges();
+    const displayRow = fixture.nativeElement.querySelector(
+      '.configuration-category:last-of-type .peripheral-row-toggle'
+    ) as HTMLButtonElement;
+    displayRow.click();
     fixture.detectChanges();
 
     const buttons = fixture.nativeElement.querySelectorAll(
@@ -140,6 +164,7 @@ describe('ConfigurationPanelComponent', () => {
 
   it('offers only unused hardware pins supported by each GPIO device type', () => {
     const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    fixture.componentInstance.adminAuthorized = true;
     fixture.detectChanges();
     httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
       gpio: [{
@@ -162,20 +187,33 @@ describe('ConfigurationPanelComponent', () => {
       displays: []
     });
     fixture.detectChanges();
+    const rowToggles = fixture.nativeElement.querySelectorAll(
+      '.configuration-category:first-of-type .peripheral-row-toggle'
+    ) as NodeListOf<HTMLButtonElement>;
+    rowToggles[0].click();
+    fixture.detectChanges();
 
-    const devices = fixture.nativeElement.querySelectorAll(
+    const boardEditor = fixture.nativeElement.querySelector(
       '.configuration-category:first-of-type .configuration-device'
-    ) as NodeListOf<HTMLElement>;
-    const boardPinSelects = devices[0].querySelectorAll(
+    ) as HTMLElement;
+    const boardPinSelects = boardEditor.querySelectorAll(
       '.gpio-channel select'
     ) as NodeListOf<HTMLSelectElement>;
-    const expanderPinSelect = devices[1].querySelector(
-      '.gpio-channel select'
-    ) as HTMLSelectElement;
-
+    expect(boardPinSelects.length).toBe(2);
     expect(boardPinSelects[0].querySelector('option[value="d1"]')).not.toBeNull();
     expect(boardPinSelects[0].querySelector('option[value="d2"]')).toBeNull();
     expect(boardPinSelects[0].querySelectorAll('option').length).toBe(127);
+
+    rowToggles[0].click();
+    rowToggles[1].click();
+    fixture.detectChanges();
+    const expanderEditor = fixture.nativeElement.querySelector(
+      '.configuration-category:first-of-type .configuration-device'
+    ) as HTMLElement;
+    const expanderPinSelect = expanderEditor.querySelector(
+      '.gpio-channel select'
+    ) as HTMLSelectElement;
+
     expect(expanderPinSelect.querySelector('option[value="gpa0"]')).not.toBeNull();
     expect(expanderPinSelect.querySelector('option[value="d1"]')).toBeNull();
     expect(expanderPinSelect.querySelectorAll('option').length).toBe(16);
@@ -184,6 +222,7 @@ describe('ConfigurationPanelComponent', () => {
 
   it('shows the input pull setting only for input-capable GPIO modes', () => {
     const fixture = TestBed.createComponent(ConfigurationPanelComponent);
+    fixture.componentInstance.adminAuthorized = true;
     fixture.detectChanges();
     httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
       gpio: [{
@@ -200,6 +239,11 @@ describe('ConfigurationPanelComponent', () => {
       sensors: [],
       displays: []
     });
+    fixture.detectChanges();
+    const rowToggle = fixture.nativeElement.querySelector(
+      '.configuration-category:first-of-type .peripheral-row-toggle'
+    ) as HTMLButtonElement;
+    rowToggle.click();
     fixture.detectChanges();
 
     const channels = fixture.nativeElement.querySelectorAll(

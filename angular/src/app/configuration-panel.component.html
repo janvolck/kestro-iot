@@ -1,17 +1,18 @@
 <section class="section configuration-section" aria-labelledby="configuration-title">
-  <div class="section-heading">
+  <div class="section-heading configuration-heading">
     <div>
-      <p class="eyebrow">ADMINISTRATION</p>
-      <h2 id="configuration-title">Peripheral configuration</h2>
+      <p class="eyebrow">HARDWARE</p>
+      <h2 id="configuration-title">Peripheral devices</h2>
     </div>
-    <span class="updated">Changes require an application restart</span>
+    <span class="updated" *ngIf="adminAuthorized">Changes require an application restart</span>
   </div>
 
-  <p class="configuration-intro">
+  <p class="configuration-intro" *ngIf="adminAuthorized">
     Configure GPIO, sensor, and display devices. Save writes the configuration file; use
     Restart application in the account menu to apply changes.
   </p>
-  <aside class="supported-pinouts" aria-labelledby="supported-pinouts-title" *ngIf="!loading">
+  <aside class="supported-pinouts" aria-labelledby="supported-pinouts-title"
+         *ngIf="adminAuthorized && !loading && !configurationError">
     <div>
       <h3 id="supported-pinouts-title">Supported module pinouts</h3>
       <p>View physical pin and connector mappings for every supported driver, including devices not yet configured.</p>
@@ -29,12 +30,19 @@
       </section>
     </div>
   </aside>
-  <p class="configuration-message" [class.error]="messageIsError" *ngIf="message" role="status">
+
+  <p class="configuration-message" [class.error]="messageIsError"
+     *ngIf="message && !configurationError" role="status">
     {{ message }}
   </p>
-  <p class="empty-state" *ngIf="loading">Loading peripheral configuration…</p>
+  <p class="empty-state" *ngIf="adminAuthorized && loading">
+    Loading peripheral configuration…
+  </p>
+  <p class="configuration-message error" *ngIf="adminAuthorized && configurationError" role="alert">
+    {{ message }} Showing read-only device status.
+  </p>
 
-  <div class="configuration-categories" *ngIf="!loading">
+  <div class="configuration-categories">
     <article class="configuration-category" *ngFor="let category of categories">
       <div class="configuration-category-heading">
         <h3>
@@ -42,161 +50,257 @@
                   (click)="toggleCategory(category.id)"
                   [attr.aria-expanded]="expandedCategories[category.id]"
                   [attr.aria-controls]="'configuration-category-' + category.id">
-            <span>{{ category.label }}</span>
+            <span class="configuration-category-title">
+              {{ category.label }}
+              <small>{{ devicesFor(category).length }}
+                {{ devicesFor(category).length === 1 ? 'device' : 'devices' }}</small>
+            </span>
             <span class="configuration-category-chevron" aria-hidden="true"></span>
           </button>
         </h3>
-        <button type="button" class="secondary-button" (click)="addDevice(category)">
+        <button *ngIf="adminAuthorized" type="button" class="secondary-button"
+                (click)="addDevice(category)"
+                [disabled]="loading || configurationError || saving">
           Add {{ category.label | lowercase }} device
         </button>
       </div>
 
       <div [id]="'configuration-category-' + category.id"
            [hidden]="!expandedCategories[category.id]">
-      <p class="empty-state" *ngIf="category.devices.length === 0">
-        No {{ category.label | lowercase }} devices configured.
-      </p>
-
-      <article class="configuration-device" *ngFor="let device of category.devices; let deviceIndex = index">
-        <div class="configuration-device-heading">
-          <label>
-            Device identifier
-            <input type="text" [(ngModel)]="device.id" [ngModelOptions]="{standalone: true}"
-                   (ngModelChange)="message = ''">
-          </label>
-          <label>
-            Device type
-            <select [ngModel]="device.type" [ngModelOptions]="{standalone: true}"
-                    (ngModelChange)="changeDeviceType(category, device, $event)">
-              <option *ngFor="let type of deviceTypes[category.id]" [value]="type.value">
-                {{ type.label }}
-              </option>
-            </select>
-          </label>
-          <label class="configuration-enabled">
-            <input type="checkbox" [(ngModel)]="device.enabled" [ngModelOptions]="{standalone: true}"
-                   (ngModelChange)="message = ''">
-            Enabled
-          </label>
-          <button type="button" class="remove-button"
-                  (click)="removeDevice(category, deviceIndex)">Remove</button>
-        </div>
-
-        <div class="configuration-fields">
-          <label *ngFor="let field of fieldsFor(category, device); trackBy: trackByFieldName">
-            {{ field.label }}
-            <select *ngIf="field.control === 'select'"
-                    [(ngModel)]="device.settings[field.name]" [ngModelOptions]="{standalone: true}"
-                    (ngModelChange)="message = ''">
-              <option *ngFor="let option of field.options" [value]="option.value">
-                {{ option.label }}
-              </option>
-            </select>
-            <input *ngIf="field.control !== 'select'" [type]="field.control || 'text'"
-                   [(ngModel)]="device.settings[field.name]" [ngModelOptions]="{standalone: true}"
-                   (ngModelChange)="message = ''">
-          </label>
-        </div>
-
-        <section class="display-property-help" *ngIf="category.id === 'displays'">
-          <div class="display-property-help-heading">
-            <p>Use <code>{{ '{' }}{{ '{' }} property_name {{ '}' }}{{ '}' }}</code> in the display text format.</p>
-            <button type="button" class="secondary-button"
-                    [attr.aria-expanded]="displayPropertiesVisibleFor === device"
-                    [attr.aria-controls]="'display-properties-' + deviceIndex"
-                    (click)="toggleDisplayProperties(device)">
-              {{ displayPropertiesVisibleFor === device ? 'Hide available properties' : 'Show available properties and values' }}
-            </button>
-          </div>
-          <div class="display-property-list" *ngIf="displayPropertiesVisibleFor === device"
-               [id]="'display-properties-' + deviceIndex">
-            <div class="display-property-list-heading">
-              <h4>Current display properties</h4>
-              <button type="button" class="secondary-button" (click)="refreshDisplayProperties()"
-                      [disabled]="displayPropertiesLoading">
-                {{ displayPropertiesLoading ? 'Refreshing…' : 'Refresh values' }}
+        <ul class="data-list peripheral-device-list"
+            *ngIf="devicesFor(category).length > 0">
+          <li class="peripheral-device-row"
+              *ngFor="let device of devicesFor(category); let deviceIndex = index; trackBy: trackByDeviceIndex"
+              [class.expanded]="expandedDeviceIds[category.id] === device.id">
+            <div class="peripheral-row-heading">
+              <button type="button" class="peripheral-row-toggle"
+                      [attr.aria-expanded]="expandedDeviceIds[category.id] === device.id"
+                      [attr.aria-controls]="'peripheral-row-' + category.id + '-' + deviceIndex"
+                      (click)="toggleDeviceRow(category, device)">
+                <span class="peripheral-row-name">
+                  <strong>{{ device.id }}</strong>
+                  <small>{{ device.type || 'Device' }}</small>
+                </span>
+                <span class="peripheral-row-state">
+                  <small class="device-status-label"
+                         [class.device-status-disabled]="!deviceIsActive(category, device)">
+                    {{ deviceIsActive(category, device) ? 'Active' : 'Disabled' }}
+                  </small>
+                  <span class="peripheral-row-chevron" aria-hidden="true"></span>
+                </span>
+              </button>
+              <button *ngIf="device.type" type="button"
+                      class="device-driver pinout-link"
+                      [attr.aria-label]="'Show pinout for ' + device.type"
+                      (click)="requestPinout(device.type); $event.stopPropagation()">
+                Pinout
               </button>
             </div>
-            <p class="empty-state" *ngIf="displayPropertiesLoading">Loading current properties…</p>
-            <p class="display-property-error" *ngIf="displayPropertiesError" role="alert">
-              {{ displayPropertiesError }}
-            </p>
-            <p class="empty-state"
-               *ngIf="!displayPropertiesLoading && !displayPropertiesError && displayProperties.length === 0">
-              No live properties are available yet.
-            </p>
-            <div class="display-property-row" *ngFor="let property of displayProperties">
-              <code>{{ property.name }}</code>
-              <span>{{ property.value }}</span>
-            </div>
-          </div>
-        </section>
 
-        <div class="gpio-channels" *ngIf="category.id === 'gpio'">
-          <div class="gpio-channel-heading">
-            <h4>Channels</h4>
-            <button type="button" class="secondary-button" (click)="addGpioPin(device)"
-                    [disabled]="!hasAvailableGpioHardwarePin(device)">
-              Add channel
-            </button>
-          </div>
-          <p class="empty-state" *ngIf="!device.pins?.length">No channels configured.</p>
-          <div class="gpio-channel" *ngFor="let pin of device.pins; let pinIndex = index">
-            <label>
-              Hardware pin
-              <select [(ngModel)]="pin.pin" [ngModelOptions]="{standalone: true}"
-                      (ngModelChange)="message = ''">
-                <option *ngFor="let hardwarePin of availableGpioHardwarePins(device, pin)"
-                        [value]="hardwarePin">
-                  {{ hardwarePin.toUpperCase() }}
-                </option>
-              </select>
-            </label>
-            <label>
-              Signal identifier
-              <input type="text" [(ngModel)]="pin.id" [ngModelOptions]="{standalone: true}"
-                     placeholder="room.light" (ngModelChange)="message = ''">
-            </label>
-            <label>
-              Mode
-              <select [(ngModel)]="pin.settings['mode']" [ngModelOptions]="{standalone: true}"
-                      (ngModelChange)="message = ''">
-                <option value="">Not configured</option>
-                <option value="input">Input</option>
-                <option value="output">Output</option>
-                <option value="pulses">Pulses</option>
-              </select>
-            </label>
-            <label *ngIf="pin.settings['mode'] === 'input' || pin.settings['mode'] === 'pulses'">
-              Input pull
-              <select [(ngModel)]="pin.settings['state']" [ngModelOptions]="{standalone: true}"
-                      (ngModelChange)="message = ''">
-                <option value="">None</option>
-                <option value="UP">Up</option>
-                <option value="DOWN">Down</option>
-              </select>
-            </label>
-            <label class="configuration-enabled">
-              <input type="checkbox" [checked]="pin.settings['value'] === 'true'"
-                     (change)="setPinBoolean(pin, 'value', $event)">
-              Initial value
-            </label>
-            <label class="configuration-enabled">
-              <input type="checkbox" [checked]="pin.settings['invert_value'] === 'true'"
-                     (change)="setPinBoolean(pin, 'invert_value', $event)">
-              Invert value
-            </label>
-            <button type="button" class="remove-button"
-                    (click)="removeGpioPin(device, pinIndex)">Remove channel</button>
-          </div>
-        </div>
-      </article>
+            <div class="peripheral-row-content"
+                 *ngIf="expandedDeviceIds[category.id] === device.id"
+                 [id]="'peripheral-row-' + category.id + '-' + deviceIndex">
+              <p class="device-live-unavailable"
+                 *ngIf="device.statusUnavailable || liveDevice(category.id, device.id)?.statusUnavailable">
+                Live status unavailable.
+              </p>
+              <ng-container *ngIf="liveDevice(category.id, device.id) as live">
+                <div class="device-summary-details" *ngIf="live.summaryDetails?.length">
+                  <span *ngFor="let detail of live.summaryDetails">
+                    {{ detail.label }}: {{ detail.value }}
+                  </span>
+                </div>
+              </ng-container>
+              <div class="device-summary-details"
+                   *ngIf="!liveDevice(category.id, device.id) && settingEntries(device).length">
+                <span *ngFor="let setting of settingEntries(device)">
+                  {{ setting.name }}: {{ setting.value }}
+                </span>
+              </div>
+              <div class="device-summary-details" *ngIf="device.pins?.length">
+                <span *ngFor="let pin of device.pins">
+                  {{ pin.pin }} → {{ pin.id }}
+                  <ng-container *ngIf="pin.settings['mode']"> · {{ pin.settings['mode'] }}</ng-container>
+                </span>
+              </div>
+              <ng-container *ngIf="liveDevice(category.id, device.id) as live">
+                <span class="display-preview-label"
+                      *ngIf="category.id === 'displays' && !live.statusUnavailable">
+                  Resolved display text
+                </span>
+                <pre class="display-preview"
+                     *ngIf="category.id === 'displays' && !live.statusUnavailable">{{ live.resolvedText === null ? 'Waiting for display update…' : live.resolvedText }}</pre>
+                <div class="device-summary-details"
+                     *ngIf="category.id !== 'displays' && !live.statusUnavailable
+                       && live.liveReadings?.length">
+                  <span *ngFor="let reading of live.liveReadings">
+                    {{ reading.label }}: <strong>{{ reading.value }}</strong>
+                  </span>
+                </div>
+                <p class="empty-state"
+                   *ngIf="category.id !== 'displays' && !live.statusUnavailable
+                     && !live.liveReadings?.length">
+                  No live values reported yet.
+                </p>
+              </ng-container>
+
+              <p class="empty-state"
+                 *ngIf="!liveDevice(category.id, device.id) && deviceIsActive(category, device)
+                   && !device.statusUnavailable">
+                No live status is available for this device.
+              </p>
+
+              <div class="configuration-device"
+                   *ngIf="adminAuthorized && !loading && !configurationError"
+                   (click)="$event.stopPropagation()">
+                <h4>Edit configuration</h4>
+                <div class="configuration-device-heading">
+                  <label>
+                    Device identifier
+                    <input [ngModel]="device.id" [ngModelOptions]="{standalone: true}"
+                           (ngModelChange)="updateDeviceId(category, device, $event)">
+                  </label>
+                  <label>
+                    Device type
+                    <select [ngModel]="device.type" [ngModelOptions]="{standalone: true}"
+                            (ngModelChange)="changeDeviceType(category, device, $event)">
+                      <option *ngFor="let type of deviceTypes[category.id]" [value]="type.value">
+                        {{ type.label }}
+                      </option>
+                    </select>
+                  </label>
+                  <label class="configuration-enabled">
+                    <input type="checkbox" [(ngModel)]="device.enabled"
+                           [ngModelOptions]="{standalone: true}" (ngModelChange)="message = ''">
+                    Enabled
+                  </label>
+                  <button type="button" class="remove-button"
+                          (click)="removeDevice(category, deviceIndex)">Remove</button>
+                </div>
+
+                <div class="configuration-fields">
+                  <label *ngFor="let field of fieldsFor(category, device); trackBy: trackByFieldName">
+                    {{ field.label }}
+                    <select *ngIf="field.control === 'select'"
+                            [(ngModel)]="device.settings[field.name]"
+                            [ngModelOptions]="{standalone: true}" (ngModelChange)="message = ''">
+                      <option *ngFor="let option of field.options" [value]="option.value">
+                        {{ option.label }}
+                      </option>
+                    </select>
+                    <input *ngIf="field.control !== 'select'" [type]="field.control || 'text'"
+                           [(ngModel)]="device.settings[field.name]"
+                           [ngModelOptions]="{standalone: true}" (ngModelChange)="message = ''">
+                  </label>
+                </div>
+
+                <section class="display-property-help" *ngIf="category.id === 'displays'">
+                  <div class="display-property-help-heading">
+                    <p>Use <code>{{ '{' }}{{ '{' }} property_name {{ '}' }}{{ '}' }}</code> in the display text format.</p>
+                    <button type="button" class="secondary-button"
+                            [attr.aria-expanded]="displayPropertiesVisibleFor === device"
+                            [attr.aria-controls]="'display-properties-' + deviceIndex"
+                            (click)="toggleDisplayProperties(device)">
+                      {{ displayPropertiesVisibleFor === device ? 'Hide available properties' : 'Show available properties and values' }}
+                    </button>
+                  </div>
+                  <div class="display-property-list" *ngIf="displayPropertiesVisibleFor === device"
+                       [id]="'display-properties-' + deviceIndex">
+                    <div class="display-property-list-heading">
+                      <h4>Current display properties</h4>
+                      <button type="button" class="secondary-button" (click)="refreshDisplayProperties()"
+                              [disabled]="displayPropertiesLoading">
+                        {{ displayPropertiesLoading ? 'Refreshing…' : 'Refresh values' }}
+                      </button>
+                    </div>
+                    <p class="empty-state" *ngIf="displayPropertiesLoading">Loading current properties…</p>
+                    <p class="display-property-error" *ngIf="displayPropertiesError" role="alert">
+                      {{ displayPropertiesError }}
+                    </p>
+                    <p class="empty-state"
+                       *ngIf="!displayPropertiesLoading && !displayPropertiesError && displayProperties.length === 0">
+                      No live properties are available yet.
+                    </p>
+                    <div class="display-property-row" *ngFor="let property of displayProperties">
+                      <code>{{ property.name }}</code>
+                      <span>{{ property.value }}</span>
+                    </div>
+                  </div>
+                </section>
+
+                <div class="gpio-channels" *ngIf="category.id === 'gpio'">
+                  <div class="gpio-channel-heading">
+                    <h4>Channels</h4>
+                    <button type="button" class="secondary-button" (click)="addGpioPin(device)"
+                            [disabled]="!hasAvailableGpioHardwarePin(device)">
+                      Add channel
+                    </button>
+                  </div>
+                  <p class="empty-state" *ngIf="!device.pins?.length">No channels configured.</p>
+                  <div class="gpio-channel" *ngFor="let pin of device.pins; let pinIndex = index">
+                    <label>
+                      Hardware pin
+                      <select [(ngModel)]="pin.pin" [ngModelOptions]="{standalone: true}"
+                              (ngModelChange)="message = ''">
+                        <option *ngFor="let hardwarePin of availableGpioHardwarePins(device, pin)"
+                                [value]="hardwarePin">
+                          {{ hardwarePin.toUpperCase() }}
+                        </option>
+                      </select>
+                    </label>
+                    <label>
+                      Signal identifier
+                      <input type="text" [(ngModel)]="pin.id" [ngModelOptions]="{standalone: true}"
+                             placeholder="room.light" (ngModelChange)="message = ''">
+                    </label>
+                    <label>
+                      Mode
+                      <select [(ngModel)]="pin.settings['mode']" [ngModelOptions]="{standalone: true}"
+                              (ngModelChange)="message = ''">
+                        <option value="">Not configured</option>
+                        <option value="input">Input</option>
+                        <option value="output">Output</option>
+                        <option value="pulses">Pulses</option>
+                      </select>
+                    </label>
+                    <label *ngIf="pin.settings['mode'] === 'input' || pin.settings['mode'] === 'pulses'">
+                      Input pull
+                      <select [(ngModel)]="pin.settings['state']" [ngModelOptions]="{standalone: true}"
+                              (ngModelChange)="message = ''">
+                        <option value="">None</option>
+                        <option value="UP">Up</option>
+                        <option value="DOWN">Down</option>
+                      </select>
+                    </label>
+                    <label class="configuration-enabled">
+                      <input type="checkbox" [checked]="pin.settings['value'] === 'true'"
+                             (change)="setPinBoolean(pin, 'value', $event)">
+                      Initial value
+                    </label>
+                    <label class="configuration-enabled">
+                      <input type="checkbox" [checked]="pin.settings['invert_value'] === 'true'"
+                             (change)="setPinBoolean(pin, 'invert_value', $event)">
+                      Invert value
+                    </label>
+                    <button type="button" class="remove-button"
+                            (click)="removeGpioPin(device, pinIndex)">Remove channel</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+
+        <p class="empty-state" *ngIf="devicesFor(category).length === 0">
+          No {{ category.id === 'gpio' ? 'GPIO' : category.id === 'sensors' ? 'sensor' : 'display' }}
+          devices configured.
+        </p>
       </div>
     </article>
   </div>
 
-  <div class="configuration-actions" *ngIf="!loading">
-    <button type="button" (click)="save()" [disabled]="saving">
+  <div class="configuration-actions" *ngIf="adminAuthorized">
+    <button type="button" (click)="save()" [disabled]="loading || configurationError || saving">
       {{ saving ? 'Saving…' : 'Save configuration' }}
     </button>
   </div>

@@ -54,19 +54,22 @@ connection places its editor in a new row at the bottom of the list. When
 editing Wi-Fi, leave the password blank to keep the saved password unchanged.
 Inactive connections can be activated in user or admin mode using the button
 beside the interface name. The loopback (`lo`) connection is labeled read-only
-and cannot be edited or deleted.
+and cannot be edited or deleted. Collapse or expand the Network connections
+table from its heading.
 
 The login and Wi-Fi passwords are sent to the service. They are not encrypted
 over HTTP, so use a trusted network or place the service behind HTTPS or a VPN.
 
 ## Peripheral configuration
 
-After signing in, use the Peripheral configuration section to add, edit, enable,
-or remove GPIO, sensor, and display devices. The form supports board GPIO and
-MCP23017 channels, DHT22 / HC-SR04 / INA260 sensors, and SSD1306 / HD44780
-displays. Changes are saved to the active INI file without rewriting unrelated
-sections or comments. They take effect only after choosing Restart application
-from the account menu.
+GPIO, sensor, and display devices appear in separate full-width, collapsible
+tables in both user and admin modes. Rows show whether a device is active or
+disabled; expanding a row shows its live details. After signing in, the same
+row also contains its editor, and the table heading provides an add-device
+action. The editor supports board GPIO and MCP23017 channels, DHT22 / HC-SR04 /
+INA260 sensors, and SSD1306 / HD44780 displays. Changes are saved to the active
+INI file without rewriting unrelated sections or comments. They take effect
+only after choosing Restart application from the account menu.
 
 On the target, `11_setup_target.sh` creates `/etc/kestro` for the service user
 and grants that user write access to an existing `/etc/kestro/kestro.ini`. If

@@ -21,7 +21,8 @@ fi
 cat > "$policy_temp" <<EOF
 polkit.addRule(function(action, subject) {
     if (subject.user == "$service_user" &&
-        action.id == "org.freedesktop.NetworkManager.settings.modify.system") {
+        (action.id == "org.freedesktop.NetworkManager.settings.modify.system" ||
+         action.id == "org.freedesktop.NetworkManager.network-control")) {
         return polkit.Result.YES;
     }
 });
