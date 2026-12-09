@@ -128,7 +128,7 @@
                       @if (liveDevice(category.id, device.id); as live) {
                         @if (live.summaryDetails?.length) {
                           <div class="device-summary-details">
-                            @for (detail of live.summaryDetails; track detail) {
+                            @for (detail of live.summaryDetails; track $index) {
                               <span>
                                 {{ detail.label }}: {{ detail.value }}
                               </span>
@@ -139,7 +139,7 @@
                       @if (!liveDevice(category.id, device.id) && settingEntries(device).length) {
                         <div class="device-summary-details"
                           >
-                          @for (setting of settingEntries(device); track setting) {
+                          @for (setting of settingEntries(device); track setting.name) {
                             <span>
                               {{ setting.name }}: {{ setting.value }}
                             </span>
@@ -148,7 +148,7 @@
                       }
                       @if (device.pins?.length) {
                         <div class="device-summary-details">
-                          @for (pin of device.pins; track pin) {
+                          @for (pin of device.pins; track pin.pin) {
                             <span>
                               {{ pin.pin }} → {{ pin.id }}
                               @if (pin.settings['mode']) {
@@ -173,7 +173,7 @@
                           && live.liveReadings?.length) {
                           <div class="device-summary-details"
                             >
-                            @for (reading of live.liveReadings; track reading) {
+                            @for (reading of live.liveReadings; track $index) {
                               <span>
                                 {{ reading.label }}: <strong>{{ reading.value }}</strong>
                               </span>

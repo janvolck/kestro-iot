@@ -27,7 +27,7 @@
                 <span>WIRE</span>
                 <span>SBC HEADER · {{ hostBoardLabel || 'UNRESOLVED' }}</span>
               </div>
-              @for (wire of peripheralToSbcWires; track wire) {
+              @for (wire of peripheralToSbcWires; track $index) {
                 <div class="wiring-diagram-row peripheral-to-sbc-wire"
                   [class.wiring-signal]="wire.status === 'configured'"
                   [class.wiring-suggested]="wire.status === 'suggested'">
@@ -89,7 +89,7 @@
               <p class="pinout-visual-caption">TOP VIEW · ALIGN THE PACKAGE NOTCH UP</p>
               <div class="dip28-package">
                 <div class="dip28-side dip28-left">
-                  @for (pin of mcp23017LeftPins; track pin) {
+                  @for (pin of mcp23017LeftPins; track $index) {
                     <div class="dip28-pin"
                       [class.pin-one]="pin.physicalPin === '#1'"
                       [class.dip28-pin-configured]="configuredMcp23017Channel(pin)"
@@ -108,7 +108,7 @@
                   <small>28-pin DIP</small>
                 </div>
                 <div class="dip28-side dip28-right">
-                  @for (pin of mcp23017RightPins; track pin) {
+                  @for (pin of mcp23017RightPins; track $index) {
                     <div class="dip28-pin"
                       [class.pin-one]="pin.physicalPin === '#1'"
                       [class.dip28-pin-configured]="configuredMcp23017Channel(pin)"
@@ -132,7 +132,7 @@
                 <span class="dht22-grille" aria-hidden="true"><i></i><i></i><i></i></span>
               </div>
               <div class="dht22-leads">
-                @for (pin of numberedSignals; track pin) {
+                @for (pin of numberedSignals; track $index) {
                   <div class="dht22-lead"
                     [class.pin-one]="pin.physicalPin === '#1'">
                     <span class="lead-stem" aria-hidden="true"></span>
@@ -156,7 +156,7 @@
             <div class="lcd16-diagram">
               <p class="pinout-visual-caption">FRONT VIEW · STANDARD SINGLE-ROW 16-PIN HEADER</p>
               <div class="lcd16-header">
-                @for (pin of numberedSignals; track pin) {
+                @for (pin of numberedSignals; track $index) {
                   <div class="lcd16-contact"
                     [class.pin-one]="pin.physicalPin === '#1'">
                     @if (pin.physicalPin === '#1') {
@@ -180,7 +180,7 @@
                 }
                 <strong>{{ deviceType === 'hc-sr04' ? 'HC-SR04 MODULE' : 'INA260 BREAKOUT' }}</strong>
                 <div class="breakout-terminals">
-                  @for (pin of visualSignals; track pin) {
+                  @for (pin of visualSignals; track $index) {
                     <div class="breakout-terminal">
                       <span class="terminal-stem" aria-hidden="true"></span>
                       <b>{{ pin.physicalPin }}</b>
@@ -217,7 +217,7 @@
           }
         </section>
         <div class="peripheral-pinout-groups">
-          @for (group of info.groups; track group) {
+          @for (group of info.groups; track $index) {
             <section class="peripheral-pinout-group"
               [class.configured-interface]="isConfiguredConnection(group.connection)">
               <h3>
@@ -232,7 +232,7 @@
                     <tr><th>Physical pin / label</th><th>Signal</th><th>Kestro setting / connection</th></tr>
                   </thead>
                   <tbody>
-                    @for (signal of group.signals; track signal) {
+                    @for (signal of group.signals; track $index) {
                       <tr>
                         <td>{{ signal.physicalPin }}</td>
                         <td>{{ signal.signal }}</td>
@@ -266,7 +266,7 @@
             </div>
           </section>
         }
-        @for (note of info.notes; track note) {
+        @for (note of info.notes; track $index) {
           <p class="peripheral-pinout-note">{{ note }}</p>
         }
         <button type="button" class="peripheral-pinout-board-link"

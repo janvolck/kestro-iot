@@ -138,7 +138,7 @@
               <span>GPIO &amp; Export No</span>
               <span>Default Pin State</span>
             </div>
-            @for (row of pinoutRows; track row) {
+            @for (row of pinoutRows; track $index) {
               <div class="pinout-odroid-row">
                 <span class="pinout-odroid-cell">{{ row.left.defaultState }}</span>
                 <span class="pinout-odroid-cell">{{ row.left.gpioExportNo }}</span>
@@ -162,7 +162,7 @@
                 <span>Pin</span><span>Signal / function</span>
                 <span>Signal / function</span><span>Pin</span>
               </div>
-              @for (row of pinoutRows; track row) {
+              @for (row of pinoutRows; track $index) {
                 <div class="pinout-row">
                   <span class="pinout-number">{{ row.left.number }}</span>
                   <span class="pinout-signal" [ngClass]="'pin-' + row.left.kind">{{ row.left.label }}</span>
@@ -360,7 +360,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (entry of filteredApplicationLogs; track entry) {
+                @for (entry of filteredApplicationLogs; track $index) {
                   <tr
                     [ngClass]="'log-' + entry.level.toLowerCase()">
                     <td><time [attr.datetime]="entry.timestamp">{{ entry.timestamp | date:'MMM d, y, h:mm:ss.SSS a' }}</time></td>
@@ -411,7 +411,7 @@
         }
         @if (!sensorError && readings.length > 0) {
           <ul class="data-list">
-            @for (reading of readings; track reading) {
+            @for (reading of readings; track reading.name) {
               <li>
                 <span>{{ reading.name }}</span><strong>{{ reading.value }}</strong>
               </li>
@@ -443,7 +443,7 @@
         }
         @if (!gpioError && pinStatuses.length > 0) {
           <ul class="data-list">
-            @for (pin of pinStatuses; track pin) {
+            @for (pin of pinStatuses; track pin.name) {
               <li>
                 @if (pin.kind === 'Output') {
                   <button
@@ -541,7 +541,7 @@
                       [disabled]="networkMonitorLoading || networkMonitorSaving
                         || availableNetworkMonitorConnections.length === 0">
                       <option value="">Select an interface</option>
-                      @for (connection of availableNetworkMonitorConnections; track connection) {
+                      @for (connection of availableNetworkMonitorConnections; track connection.uuid) {
                         <option
                           [value]="connection.interface_name">
                           {{ connection.interface_name }} · {{ networkMonitorTypeLabel(connection.type) }}
@@ -565,7 +565,7 @@
                 @if (networkMonitorLoading) {
                   <p class="network-help">Loading monitored interfaces…</p>
                 }
-                @for (monitor of monitoredNetworkInterfaces; track monitor) {
+                @for (monitor of monitoredNetworkInterfaces; track monitor.interface) {
                   <div class="network-monitor-entry">
                     <span>{{ monitor.interface }}</span>
                     <label>
@@ -746,7 +746,7 @@
             </ng-template>
             <article class="detail-card network-list">
               <ul class="data-list">
-                @for (connection of networkStatusConnections; track connection) {
+                @for (connection of networkStatusConnections; track connection.uuid) {
                   <li class="network-row"
                     [class.selected]="networkAdminAuthorized && selectedNetworkConnection?.uuid === connection.uuid"
                 [class.network-row-selectable]="networkAdminAuthorized
