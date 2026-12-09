@@ -1,0 +1,104 @@
+@if (status.summaryUnavailable()) {
+  <p class="error-message" role="alert">
+    Could not load configured peripherals. Check the application API and try again.
+  </p>
+}
+@if (peripheralDetailsError() && !status.summaryUnavailable()) {
+  <p class="error-message" role="alert">
+    Device details are unavailable; showing device names only.
+  </p>
+}
+
+<section class="detail-grid" aria-label="Peripheral readings and GPIO status">
+  <article class="detail-card">
+    <div class="section-heading compact">
+      <div>
+        <p class="eyebrow">LIVE DATA</p>
+        <h2>Sensor readings</h2>
+      </div>
+      @if (!sensorError()) {
+        <span class="live-indicator"><span class="status-dot"></span>Live</span>
+      }
+    </div>
+    @if (sensorError()) {
+      <p class="error-message" role="alert">Sensor data is unavailable.</p>
+    }
+    @if (!sensorError() && readings().length > 0) {
+      <ul class="data-list">
+        @for (reading of readings(); track reading.name) {
+          <li>
+            <span>{{ reading.name }}</span><strong>{{ reading.value }}</strong>
+          </li>
+        }
+      </ul>
+    }
+    @if (!sensorError() && readings().length === 0) {
+      <p class="empty-state">
+        {{ lastChecked() ? 'No sensor readings have been reported yet.' : 'Waiting for sensor data…' }}
+      </p>
+    }
+  </article>
+
+  <article class="detail-card">
+    <div class="section-heading compact">
+      <div>
+        <p class="eyebrow">PIN STATE</p>
+        <h2>GPIO channels</h2>
+      </div>
+      @if (!gpioError()) {
+        <span class="live-indicator"><span class="status-dot"></span>Live</span>
+      }
+    </div>
+    @if (gpioError()) {
+      <p class="error-message" role="alert">GPIO status is unavailable.</p>
+    }
+    @if (gpioActionError()) {
+      <p class="error-message" role="alert">{{ gpioActionError() }}</p>
+    }
+    @if (!gpioError() && pinStatuses().length > 0) {
+      <ul class="data-list">
+        @for (pin of pinStatuses(); track pin.name) {
+          <li>
+            @if (pin.kind === 'Output') {
+              <button
+                class="gpio-output-toggle" type="button"
+                [disabled]="gpioTogglePending()[pin.name]"
+                [attr.aria-busy]="gpioTogglePending()[pin.name]"
+                [attr.aria-label]="'Toggle ' + pin.name + ' output (currently ' + pin.value + ')'"
+                [attr.aria-pressed]="pin.value === 'High'"
+                (click)="toggleGpioOutput(pin)">
+                <span class="gpio-output-name">
+                  <strong>{{ pin.name }}</strong>
+                  <small>Output · Click to toggle</small>
+                </span>
+                <span class="gpio-output-control">
+                  <strong class="gpio-output-level">
+                    {{ gpioTogglePending()[pin.name] ? 'Switching…' : pin.value }}
+                  </strong>
+                  <span class="gpio-switch" [class.is-on]="pin.value === 'High'" aria-hidden="true">
+                    <span class="gpio-switch-text">{{ pin.value === 'High' ? 'ON' : 'OFF' }}</span>
+                    <span class="gpio-switch-thumb"></span>
+                  </span>
+                </span>
+              </button>
+            } @else {
+              <span>{{ pin.name }} <small>{{ pin.kind }}</small></span>
+              <strong>{{ pin.value }}</strong>
+            }
+          </li>
+        }
+      </ul>
+    }
+    @if (!gpioError() && pinStatuses().length === 0) {
+      <p class="empty-state">
+        {{ lastChecked() ? 'No GPIO channels are reporting a state.' : 'Waiting for GPIO status…' }}
+      </p>
+    }
+  </article>
+</section>
+
+<app-configuration-panel [modules]="peripheralModules()"
+  [adminAuthorized]="authorized()"
+  (pinoutRequested)="openPeripheralPinout($event)"
+  (sessionExpired)="onConfigurationSessionExpired()">
+</app-configuration-panel>

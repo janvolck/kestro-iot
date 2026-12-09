@@ -1,0 +1,96 @@
+@if (visible()) {
+  <div class="dialog-backdrop"
+    (click)="close()" (keydown.escape)="close()">
+    <section class="pinout-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="pinout-title" (click)="$event.stopPropagation()">
+      <div class="pinout-dialog-heading">
+        <div>
+          <p class="eyebrow">HARDWARE REFERENCE</p>
+          <h2 id="pinout-title">Header pinout</h2>
+        </div>
+        <button class="dialog-close" type="button" aria-label="Close pinout"
+        (click)="close()">×</button>
+      </div>
+      <label class="pinout-profile">
+        Board profile
+        <select [ngModel]="pinoutProfileId()"
+          (ngModelChange)="selectProfile($event)"
+          name="pinoutProfile">
+          <option [ngValue]="null">Select a board profile</option>
+          @for (profile of pinoutProfiles; track profile) {
+            <option [ngValue]="profile.id">
+              {{ profile.label }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (!pinoutProfileId()) {
+        <p class="pinout-description">
+          The detected board is not recognized. Choose a profile to view its 26- or 40-pin header.
+        </p>
+      }
+      @if (pinoutProfileId() === 'odroid-c4') {
+        <div class="pinout-map pinout-odroid-map"
+          >
+          <div class="pinout-odroid-headings" aria-hidden="true">
+            <span>Default Pin State</span>
+            <span>GPIO &amp; Export No</span>
+            <span>Net Name</span>
+            <span>Pin Number</span>
+            <span>Pin Number</span>
+            <span>Net Name</span>
+            <span>GPIO &amp; Export No</span>
+            <span>Default Pin State</span>
+          </div>
+          @for (row of pinoutRows(); track $index) {
+            <div class="pinout-odroid-row">
+              <span class="pinout-odroid-cell">{{ row.left.defaultState }}</span>
+              <span class="pinout-odroid-cell">{{ row.left.gpioExportNo }}</span>
+              <span class="pinout-odroid-cell" [ngClass]="'pin-' + row.left.kind">
+                {{ row.left.netName }}
+              </span>
+              <span class="pinout-number">{{ row.left.number }}</span>
+              <span class="pinout-number">{{ row.right.number }}</span>
+              <span class="pinout-odroid-cell" [ngClass]="'pin-' + row.right.kind">
+                {{ row.right.netName }}
+              </span>
+              <span class="pinout-odroid-cell">{{ row.right.gpioExportNo }}</span>
+              <span class="pinout-odroid-cell">{{ row.right.defaultState }}</span>
+            </div>
+          }
+        </div>
+      } @else {
+        @if (pinoutProfileId()) {
+          <div class="pinout-map">
+            <div class="pinout-column-headings" aria-hidden="true">
+              <span>Pin</span><span>Signal / function</span>
+              <span>Signal / function</span><span>Pin</span>
+            </div>
+            @for (row of pinoutRows(); track $index) {
+              <div class="pinout-row">
+                <span class="pinout-number">{{ row.left.number }}</span>
+                <span class="pinout-signal" [ngClass]="'pin-' + row.left.kind">{{ row.left.label }}</span>
+                <span class="pinout-signal" [ngClass]="'pin-' + row.right.kind">{{ row.right.label }}</span>
+                <span class="pinout-number">{{ row.right.number }}</span>
+              </div>
+            }
+          </div>
+        }
+      }
+      <p class="pinout-note">
+        GPIO signals are 3.3V and are not 5V tolerant. Peripheral alternate functions can depend
+        on the board model and enabled overlays; verify the board documentation before wiring.
+      </p>
+      <p class="pinout-sources">
+        References:
+        <a href="https://pinout.xyz/" target="_blank" rel="noopener">Raspberry Pi pinout</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/truenas/os/blob/54a090f952b13bbda21f911385adcccc927baa6c/sys/contrib/device-tree/src/arm64/amlogic/meson-sm1-odroid-c4.dts"
+        target="_blank" rel="noopener">ODROID-C4 Linux GPIO mapping</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/TinkerBoard/gpio_lib_c/blob/57d4c4be7157414bed397a5cf655299bb74b2535/README.md"
+        target="_blank" rel="noopener">ASUS Tinker Board pin map</a>
+      </p>
+    </section>
+  </div>
+}

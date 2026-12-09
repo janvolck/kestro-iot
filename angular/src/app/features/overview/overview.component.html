@@ -1,0 +1,58 @@
+<section class="overview" aria-labelledby="overview-title">
+  <div>
+    <p class="eyebrow">SYSTEM OVERVIEW</p>
+    <h1 id="overview-title">Your devices at a glance.</h1>
+    <p class="intro">Application health and configured peripheral modules.</p>
+  </div>
+  <div class="overview-status-cards">
+    <div class="health-card" [class.healthy]="status.applicationState() === 'online'" [class.unhealthy]="status.applicationState() === 'offline'">
+      <span class="health-icon" aria-hidden="true">{{ status.applicationState() === 'online' ? '✓' : status.applicationState() === 'offline' ? '!' : '…' }}</span>
+      <div>
+        <span class="health-caption">Kestro application</span>
+        <strong>{{ status.applicationState() === 'online' ? 'Online' : status.applicationState() === 'offline' ? 'Offline' : 'Checking' }}</strong>
+        @if (status.applicationState() === 'online') {
+          <span class="health-detail">
+            {{ status.applicationStatus() }}
+            @if (status.applicationVersion()) {
+              · v{{ status.applicationVersion() }}
+            }
+            @if (status.applicationBuildNumber() !== null) {
+              · Build #{{ status.applicationBuildNumber() }}
+            }
+          </span>
+        }
+        @if (status.applicationState() === 'offline') {
+          <span class="health-detail">The status API could not be reached.</span>
+        }
+        @if (status.applicationState() === 'checking') {
+          <span class="health-detail">Connecting to the local status API…</span>
+        }
+      </div>
+    </div>
+    <div class="device-card">
+      <div>
+        <span class="health-caption">Hardware platform</span>
+        <strong class="device-model">{{ status.deviceModel() || 'Unknown device' }}</strong>
+        <button type="button" class="pinout-link" (click)="openHostPinout()">
+          View header pinout
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+@if (status.hardwarePermissionErrors().length) {
+  <section class="hardware-permission-alert"
+    role="alert" aria-labelledby="hardware-permission-title">
+    <h2 id="hardware-permission-title">Hardware access problem</h2>
+    <p>
+      Permission was denied while accessing {{ status.hardwarePermissionErrors().join(', ') }}.
+      The dashboard is still available, but affected hardware may not work.
+    </p>
+    <p>
+      On the target, run <code>./11_setup_target.sh</code> from the repository to apply
+      the GPIO and I²C udev rules and group permissions. The setup restarts the
+      <code>kestro-iot</code> service so the group changes take effect.
+    </p>
+  </section>
+}

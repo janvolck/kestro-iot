@@ -1,0 +1,34 @@
+@if (auth.loginDialogOpen()) {
+  <div class="dialog-backdrop"
+    (click)="auth.closeLoginDialog()" (keydown.escape)="auth.closeLoginDialog()">
+    <section class="login-dialog" role="dialog" aria-modal="true"
+      aria-labelledby="login-title" (click)="$event.stopPropagation()">
+      <button class="dialog-close" type="button" aria-label="Close sign-in dialog"
+      [disabled]="auth.loggingIn()" (click)="auth.closeLoginDialog()">×</button>
+      <p class="eyebrow">SYSTEM ACCESS</p>
+      <h2 id="login-title">Sign in</h2>
+      <p class="login-description">Use the Linux account that runs Kestro IoT and its sudo password.</p>
+      <p class="login-security-note">Sign in only over a trusted network; HTTPS or a VPN is recommended.</p>
+      <form class="login-form" (ngSubmit)="auth.login()">
+        <label>
+          System username
+          <input type="text" [ngModel]="auth.username()"
+            (ngModelChange)="auth.username.set($event)" name="networkAdminUsername"
+            autocomplete="username" required autofocus>
+        </label>
+        <label>
+          System password
+          <input type="password" [ngModel]="auth.password()"
+            (ngModelChange)="auth.password.set($event)" name="networkAdminPassword"
+            autocomplete="current-password" required>
+        </label>
+        <button type="submit" [disabled]="auth.loggingIn()">
+          {{ auth.loggingIn() ? 'Signing in…' : 'Sign in' }}
+        </button>
+        @if (auth.loginError()) {
+          <p class="auth-error" role="alert">{{ auth.loginError() }}</p>
+        }
+      </form>
+    </section>
+  </div>
+}

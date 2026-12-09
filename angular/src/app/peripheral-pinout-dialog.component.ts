@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 
 interface PeripheralPinoutSignal {
@@ -322,9 +323,10 @@ const PERIPHERAL_POWER_WIRING: Record<string, PeripheralPowerWiring> = {
 
 @Component({
     selector: 'app-peripheral-pinout-dialog',
+    standalone: true,
+    imports: [NgClass],
     templateUrl: './peripheral-pinout-dialog.component.html',
-    styleUrls: ['./peripheral-pinout-dialog.component.css'],
-    standalone: false
+    styleUrls: ['./peripheral-pinout-dialog.component.css']
 })
 export class PeripheralPinoutDialogComponent {
   @Input() deviceType = '';

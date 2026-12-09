@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PeripheralPinoutDialogComponent } from './peripheral-pinout-dialog.component';
 
@@ -7,8 +6,7 @@ describe('PeripheralPinoutDialogComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CommonModule],
-      declarations: [PeripheralPinoutDialogComponent]
+      imports: [PeripheralPinoutDialogComponent]
     }).compileComponents();
     fixture = TestBed.createComponent(PeripheralPinoutDialogComponent);
   });

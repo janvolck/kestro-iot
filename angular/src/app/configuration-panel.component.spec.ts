@@ -9,8 +9,7 @@ describe('ConfigurationPanelComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-    declarations: [ConfigurationPanelComponent],
-    imports: [FormsModule],
+    imports: [ConfigurationPanelComponent],
     providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
 }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);

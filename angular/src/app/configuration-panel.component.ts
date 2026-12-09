@@ -1,4 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { LowerCasePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import {
   Component,
   EventEmitter,
@@ -69,9 +71,10 @@ interface SettingField {
 
 @Component({
     selector: 'app-configuration-panel',
+    standalone: true,
+    imports: [FormsModule, LowerCasePipe],
     templateUrl: './configuration-panel.component.html',
-    styleUrls: ['./configuration-panel.component.css'],
-    standalone: false
+    styleUrls: ['./configuration-panel.component.css']
 })
 export class ConfigurationPanelComponent implements OnChanges {
   @Output() readonly sessionExpired = new EventEmitter<void>();

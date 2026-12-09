@@ -1,0 +1,49 @@
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Kestro IoT home">
+    <img class="brand-mark" [src]="theme.brandLogoUrl()" alt="">
+    <span class="brand-name">Kestro <strong>IoT</strong></span>
+  </a>
+  <div class="topbar-actions">
+    @if (auth.authorized()) {
+      <a class="logs-raw-link"
+        href="/api/kestro/peripherals/logs/raw"
+      target="_blank" rel="noopener">Application Logs</a>
+    }
+    <div class="topbar-status" [class.online]="status.applicationState() === 'online'" [class.offline]="status.applicationState() === 'offline'" role="status" aria-live="polite">
+      <span class="status-dot"></span>
+      {{ status.applicationState() === 'online' ? 'Application online' : status.applicationState() === 'offline' ? 'Application offline' : 'Checking status' }}
+    </div>
+    <div class="account-control">
+      <button class="account-button" type="button" (click)="toggleAccountMenu()"
+        [attr.aria-label]="auth.authorized() ? 'Open account menu' : 'Sign in'"
+        [attr.aria-expanded]="auth.authorized() && userMenuOpen()"
+        [attr.aria-haspopup]="auth.authorized() ? 'menu' : 'dialog'">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+      @if (auth.authorized() && userMenuOpen()) {
+        <div class="user-menu"
+          role="menu" aria-label="Account options">
+          <button class="logs-toggle" type="button" role="menuitem"
+            (click)="toggleLogs()"
+            [attr.aria-expanded]="logsVisible()"
+            aria-controls="application-logs">
+            {{ logsVisible() ? 'Hide logs' : 'Show logs' }}
+          </button>
+          <button type="button" role="menuitem" (click)="restartApplication()"
+            [disabled]="status.restarting()">
+            {{ status.restarting() ? 'Restarting…' : 'Restart application' }}
+          </button>
+          <button type="button" role="menuitem" (click)="logout()">Log out</button>
+          @if (status.restartMessage()) {
+            <span class="account-menu-message" role="status">
+              {{ status.restartMessage() }}
+            </span>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</header>

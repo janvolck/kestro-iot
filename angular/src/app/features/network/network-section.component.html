@@ -1,0 +1,363 @@
+<section class="section network-section" aria-labelledby="network-title">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">NETWORK MANAGER</p>
+      <h2 id="network-title">
+        <button type="button" class="section-collapse-toggle"
+          [attr.aria-expanded]="networkExpanded()"
+          aria-controls="network-connections-content"
+          (click)="networkExpanded.set(!networkExpanded())">
+          <span>Network connections</span>
+          <span class="section-chevron" aria-hidden="true"></span>
+        </button>
+      </h2>
+    </div>
+    <div class="network-heading-actions">
+      @if (!networkError()) {
+        <span class="live-indicator"><span class="status-dot"></span>Live</span>
+      }
+      @if (authorized() && !networkError()) {
+        <button type="button" class="network-add-button"
+          (click)="startNetworkConnectionCreation()">
+          Add connection
+        </button>
+      }
+    </div>
+  </div>
+
+  <div id="network-connections-content" [hidden]="!networkExpanded()">
+    @if (networkError()) {
+      <p class="error-message" role="alert">
+        NetworkManager connections are unavailable.
+      </p>
+    }
+
+    @if (!networkError()) {
+      <div class="network-grid">
+        @if (authorized()) {
+          <section class="network-monitor-panel">
+            <div class="network-monitor-heading">
+              <div>
+                <h3>Monitored interfaces</h3>
+                <p class="network-help">Choose an interface-bound connection to monitor and give it a display name.</p>
+              </div>
+            </div>
+            <div class="network-monitor-add">
+              <label>
+                Interface
+                <select [ngModel]="networkMonitorInterfaceToAdd()"
+                  (ngModelChange)="networkMonitorInterfaceToAdd.set($event)"
+                  name="networkMonitorInterface"
+                  [disabled]="networkMonitorLoading() || networkMonitorSaving()
+                    || availableNetworkMonitorConnections().length === 0">
+                  <option value="">Select an interface</option>
+                  @for (connection of availableNetworkMonitorConnections(); track connection.uuid) {
+                    <option
+                      [value]="connection.interface_name">
+                      {{ connection.interface_name }} · {{ networkMonitorTypeLabel(connection.type) }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <button type="button" class="network-add-button"
+                (click)="addMonitoredNetworkInterface()"
+                [disabled]="networkMonitorLoading() || networkMonitorSaving()
+                  || !networkMonitorInterfaceToAdd()">
+                {{ networkMonitorSaving() ? 'Saving…' : 'Add to monitor' }}
+              </button>
+            </div>
+            @if (availableNetworkMonitorConnections().length === 0
+              && !networkMonitorLoading()) {
+              <p class="network-help">
+                No unmonitored, interface-bound Ethernet or wireless connections are available.
+              </p>
+            }
+            @if (networkMonitorLoading()) {
+              <p class="network-help">Loading monitored interfaces…</p>
+            }
+            @for (monitor of monitoredNetworkInterfaces(); track monitor.interface) {
+              <div class="network-monitor-entry">
+                <span>{{ monitor.interface }}</span>
+                <label>
+                  Display name
+                  <input type="text" [(ngModel)]="monitor.name"
+                    [name]="'networkMonitorName-' + monitor.id"
+                    maxlength="64" [disabled]="networkMonitorSaving()">
+                </label>
+                <div class="network-monitor-actions network-actions">
+                  <button type="button" class="network-add-button"
+                    (click)="saveMonitoredNetworkInterface(monitor)"
+                    [disabled]="networkMonitorSaving() || !monitor.name.trim()">
+                    Save name
+                  </button>
+                  <button type="button" class="delete-button"
+                    (click)="removeMonitoredNetworkInterface(monitor)"
+                    [disabled]="networkMonitorSaving()">
+                    Remove
+                  </button>
+                </div>
+              </div>
+            }
+            @if (networkMonitorMessage()) {
+              <p class="network-monitor-message" [class.error]="networkMonitorError()"
+                [attr.role]="networkMonitorError() ? 'alert' : 'status'">
+                {{ networkMonitorMessage() }}
+              </p>
+            }
+          </section>
+        }
+        <ng-template #networkConnectionEditor>
+          <h3>{{ networkCreating() ? 'New connection' : selectedNetworkConnection()?.id || 'Edit connection' }}</h3>
+          @if (networkCreating()) {
+            <label>
+              Connection type
+              <select [ngModel]="networkNewType()" name="networkType"
+                (ngModelChange)="setNetworkCreationType($event)">
+                <option value="wifi">Wi-Fi</option>
+                <option value="ethernet">Ethernet</option>
+              </select>
+            </label>
+          }
+          <label>
+            Connection name
+            <input type="text" [ngModel]="selectedNetworkConnection()?.id"
+              (ngModelChange)="patchSelected('id', $event)" name="networkId"
+              placeholder="Defaults to the SSID or Wired connection">
+          </label>
+          @if (networkCreating() && networkNewType() === 'wifi') {
+            <label>
+              Wi-Fi network name (SSID)
+              <input type="text" [ngModel]="networkNewSsid()"
+                (ngModelChange)="networkNewSsid.set($event)" name="networkSsid"
+                maxlength="32" autocomplete="off" required>
+            </label>
+          }
+          @if (!networkCreating() && selectedNetworkConnection()?.type === '802-11-wireless') {
+            <label>
+              Wi-Fi network name (SSID)
+              <input type="text" [ngModel]="selectedNetworkConnection()?.ssid"
+                (ngModelChange)="patchSelected('ssid', $event)" name="networkSsid"
+                maxlength="32" autocomplete="off" required>
+            </label>
+          }
+          @if (selectedNetworkConnection()?.type === '802-11-wireless') {
+            <label>
+              Wi-Fi password
+              <input type="password" [ngModel]="networkNewPassword()"
+                (ngModelChange)="networkNewPassword.set($event)" name="networkPassword"
+                autocomplete="new-password">
+            </label>
+          }
+          @if (networkCreating() && networkNewType() === 'wifi') {
+            <p class="network-help">
+              Leave the password blank for an open Wi-Fi network.
+            </p>
+          }
+          @if (!networkCreating() && selectedNetworkConnection()?.type === '802-11-wireless') {
+            <p class="network-help"
+              >
+              Leave the password blank to keep the current Wi-Fi password.
+            </p>
+          }
+          <label>
+            Interface name
+            <input type="text" [ngModel]="selectedNetworkConnection()?.interface_name"
+              (ngModelChange)="patchSelected('interface_name', $event)"
+              name="networkInterface" placeholder="Use any interface">
+          </label>
+          <label>
+            IPv4 method
+            <select [ngModel]="selectedNetworkConnection()?.ipv4_method" name="networkIpv4Method"
+              (ngModelChange)="setNetworkIpv4Method($event)">
+              <option value="auto">Automatic (DHCP)</option>
+              <option value="manual">Manual</option>
+              <option value="shared">Shared (DHCP server)</option>
+              <option value="link-local">Link-local</option>
+              <option value="disabled">Disabled</option>
+            </select>
+          </label>
+          @if (selectedNetworkConnection()?.ipv4_method === 'manual'
+            || selectedNetworkConnection()?.ipv4_method === 'shared') {
+            <label>
+              IPv4 address
+              <input type="text" [ngModel]="selectedNetworkConnection()?.ipv4_address"
+                (ngModelChange)="patchSelected('ipv4_address', $event)"
+                name="networkIpv4Address"
+                placeholder="192.168.1.50" autocomplete="off"
+                [required]="selectedNetworkConnection()?.ipv4_method === 'manual'">
+            </label>
+            <label>
+              Subnet / CIDR
+              <input type="text" [ngModel]="selectedNetworkConnection()?.ipv4_prefix"
+                (ngModelChange)="patchSelected('ipv4_prefix', $event)"
+                name="networkIpv4Prefix"
+                placeholder="24 or 255.255.255.0" autocomplete="off"
+                [required]="selectedNetworkConnection()?.ipv4_method === 'manual'">
+            </label>
+            <label>
+              Gateway
+              <input type="text" [ngModel]="selectedNetworkConnection()?.ipv4_gateway"
+                (ngModelChange)="patchSelected('ipv4_gateway', $event)"
+                name="networkIpv4Gateway"
+                placeholder="192.168.1.1" autocomplete="off">
+            </label>
+          }
+          @if (selectedNetworkConnection()?.ipv4_method === 'shared') {
+            <label>
+              DHCP range start
+              <input type="text" [ngModel]="selectedNetworkConnection()?.shared_dhcp_range_start"
+                (ngModelChange)="patchSelected('shared_dhcp_range_start', $event)"
+                name="sharedDhcpRangeStart" placeholder="192.168.1.100" autocomplete="off">
+            </label>
+            <label>
+              DHCP range end
+              <input type="text" [ngModel]="selectedNetworkConnection()?.shared_dhcp_range_end"
+                (ngModelChange)="patchSelected('shared_dhcp_range_end', $event)"
+                name="sharedDhcpRangeEnd" placeholder="192.168.1.200" autocomplete="off">
+            </label>
+            <p class="network-help">
+              Shared mode starts NetworkManager’s DHCP service. Leave both range fields blank
+              to use its default range; a custom range requires an IPv4 address and subnet.
+            </p>
+          }
+          @if (selectedNetworkConnection()?.ipv4_method === 'auto') {
+            <p class="network-help">
+              IPv4 addresses will be assigned automatically by DHCP.
+            </p>
+          }
+          <label class="checkbox-row">
+            <input type="checkbox" [ngModel]="selectedNetworkConnection()?.autoconnect"
+              (ngModelChange)="patchSelected('autoconnect', $event)" name="networkAutoconnect">
+            Connect automatically
+          </label>
+          <div class="network-actions">
+            <button type="button" (click)="saveNetworkConnection()"
+                [disabled]="networkSaving() || !authorized()
+                  || (networkCreating() && networkNewType() === 'wifi' && !networkNewSsid())
+                  || (selectedNetworkConnection()?.ipv4_method === 'manual'
+                    && (!selectedNetworkConnection()?.ipv4_address
+                      || !selectedNetworkConnection()?.ipv4_prefix))
+                  || (!networkCreating()
+                    && selectedNetworkConnection()?.type === '802-11-wireless'
+                    && !selectedNetworkConnection()?.ssid)">
+              {{ networkSaving() ? (networkCreating() ? 'Creating…' : 'Saving…')
+              : (networkCreating() ? 'Create connection' : 'Save connection') }}
+            </button>
+            @if (networkCreating()) {
+              <button class="network-cancel-button" type="button"
+                (click)="cancelNetworkConnectionCreation()"
+                [disabled]="networkSaving()">
+                Cancel
+              </button>
+            }
+            @if (!networkCreating()) {
+              <button class="delete-button" type="button"
+                (click)="deleteNetworkConnection()"
+                [disabled]="networkDeleting() || !authorized()">
+                {{ networkDeleting() ? 'Deleting…' : 'Delete' }}
+              </button>
+            }
+            <span class="save-message" [class.error]="networkSaveMessage().includes('Could')">
+              {{ networkSaveMessage() }}
+            </span>
+            <span class="save-message" [class.error]="networkDeleteMessage().includes('Could')">
+              {{ networkDeleteMessage() }}
+            </span>
+          </div>
+        </ng-template>
+        <article class="detail-card network-list">
+          <ul class="data-list">
+            @for (connection of networkStatusConnections(); track connection.uuid) {
+              <li class="network-row"
+                [class.selected]="authorized() && selectedNetworkConnection()?.uuid === connection.uuid"
+              [class.network-row-selectable]="authorized()
+                && !isNetworkConnectionReadOnly(connection)"
+                [class.active-row]="connection.active"
+                (click)="selectNetworkConnectionByUuid(connection.uuid)">
+                <span class="network-row-heading network-heading-actions">
+                  <span>
+                    {{ connection.id || 'Unnamed connection' }}
+                    <small>{{ connection.type || 'unknown' }}</small>
+                  </span>
+                  <span class="network-row-actions">
+                    @if (!connection.active && !isNetworkConnectionReadOnly(connection)) {
+                      <button
+                        type="button" class="network-add-button network-activate-button"
+                        [disabled]="networkActivatingUuid() !== null"
+                        [attr.aria-label]="'Activate ' + (connection.id || 'network connection')"
+                        (click)="activateNetworkConnection(connection); $event.stopPropagation()">
+                        {{ networkActivatingUuid() === connection.uuid ? 'Activating…' : 'Activate' }}
+                      </button>
+                    }
+                    <span class="network-interface-label"
+                      [class.monitored]="!!connection.monitor_name"
+                    [attr.title]="connection.monitor_name
+                      ? 'Monitored as ' + connection.monitor_name : null">
+                      {{ connection.interface_name || 'Any interface' }}
+                      @if (connection.monitor_name) {
+                        <small>
+                          Monitored: {{ connection.monitor_name }}
+                        </small>
+                      }
+                    </span>
+                  </span>
+                </span>
+                <span class="network-row-ip-labels">
+                  <small class="active-label" [class.available-label]="!connection.active">
+                    {{ connection.active ? 'Active' : 'Available' }}
+                  </small>
+                  @for (address of connection.ip_addresses; track address) {
+                    <small class="active-label network-ip-label"
+                      >
+                      {{ address }}
+                    </small>
+                  }
+                  @if (isNetworkConnectionReadOnly(connection)) {
+                    <small class="active-label available-label"
+                      >
+                      Read-only
+                    </small>
+                  }
+                </span>
+                @if (networkActivationConnectionUuid() === connection.uuid && networkActivationMessage()) {
+                  <small
+                    class="network-activation-message"
+                    [class.error]="networkActivationError()"
+                    [attr.role]="networkActivationError() ? 'alert' : 'status'">
+                    {{ networkActivationMessage() }}
+                  </small>
+                }
+                @if (authorized() && !networkCreating()
+                  && selectedNetworkConnection()?.uuid === connection.uuid
+                  && !isNetworkConnectionReadOnly(connection)) {
+                  <div class="network-editor"
+                    (click)="$event.stopPropagation()">
+                    <ng-container *ngTemplateOutlet="networkConnectionEditor"></ng-container>
+                  </div>
+                }
+              </li>
+            }
+            @if (authorized() && networkCreating()) {
+              <li class="network-row selected"
+                >
+                <div class="network-editor" (click)="$event.stopPropagation()">
+                  <ng-container *ngTemplateOutlet="networkConnectionEditor"></ng-container>
+                </div>
+              </li>
+            }
+          </ul>
+          @if (networkStatusConnections().length === 0) {
+            <p class="empty-state">
+              {{ lastChecked() ? 'No NetworkManager connections found.' : 'Loading connections…' }}
+            </p>
+          }
+        </article>
+        @if (networkConfigError()) {
+          <p class="error-message network-config-error" role="alert">
+            Network connection settings are unavailable.
+          </p>
+        }
+      </div>
+    }
+  </div>
+</section>
