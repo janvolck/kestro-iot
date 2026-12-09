@@ -5,167 +5,191 @@
       <span class="brand-name">Kestro <strong>IoT</strong></span>
     </a>
     <div class="topbar-actions">
-      <a class="logs-raw-link" *ngIf="networkAdminAuthorized"
-         href="/api/kestro/peripherals/logs/raw"
-         target="_blank" rel="noopener">Application Logs</a>
+      @if (networkAdminAuthorized) {
+        <a class="logs-raw-link"
+          href="/api/kestro/peripherals/logs/raw"
+        target="_blank" rel="noopener">Application Logs</a>
+      }
       <div class="topbar-status" [class.online]="applicationState === 'online'" [class.offline]="applicationState === 'offline'" role="status" aria-live="polite">
         <span class="status-dot"></span>
         {{ applicationState === 'online' ? 'Application online' : applicationState === 'offline' ? 'Application offline' : 'Checking status' }}
       </div>
       <div class="account-control">
         <button class="account-button" type="button" (click)="toggleAccountMenu()"
-                [attr.aria-label]="networkAdminAuthorized ? 'Open account menu' : 'Sign in'"
-                [attr.aria-expanded]="networkAdminAuthorized && showUserMenu"
-                [attr.aria-haspopup]="networkAdminAuthorized ? 'menu' : 'dialog'">
+          [attr.aria-label]="networkAdminAuthorized ? 'Open account menu' : 'Sign in'"
+          [attr.aria-expanded]="networkAdminAuthorized && showUserMenu"
+          [attr.aria-haspopup]="networkAdminAuthorized ? 'menu' : 'dialog'">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
             <path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
           </svg>
         </button>
-        <div class="user-menu" *ngIf="networkAdminAuthorized && showUserMenu"
-             role="menu" aria-label="Account options">
-          <button class="logs-toggle" type="button" role="menuitem"
-                  (click)="toggleLogs()"
-                  [attr.aria-expanded]="showLogs"
-                  aria-controls="application-logs">
-            {{ showLogs ? 'Hide logs' : 'Show logs' }}
-          </button>
-          <button type="button" role="menuitem" (click)="restartApplication()"
-                  [disabled]="applicationRestarting">
-            {{ applicationRestarting ? 'Restarting…' : 'Restart application' }}
-          </button>
-          <button type="button" role="menuitem" (click)="logoutNetworkAdmin()">Log out</button>
-          <span class="account-menu-message" *ngIf="applicationRestartMessage" role="status">
-            {{ applicationRestartMessage }}
-          </span>
-        </div>
+        @if (networkAdminAuthorized && showUserMenu) {
+          <div class="user-menu"
+            role="menu" aria-label="Account options">
+            <button class="logs-toggle" type="button" role="menuitem"
+              (click)="toggleLogs()"
+              [attr.aria-expanded]="showLogs"
+              aria-controls="application-logs">
+              {{ showLogs ? 'Hide logs' : 'Show logs' }}
+            </button>
+            <button type="button" role="menuitem" (click)="restartApplication()"
+              [disabled]="applicationRestarting">
+              {{ applicationRestarting ? 'Restarting…' : 'Restart application' }}
+            </button>
+            <button type="button" role="menuitem" (click)="logoutNetworkAdmin()">Log out</button>
+            @if (applicationRestartMessage) {
+              <span class="account-menu-message" role="status">
+                {{ applicationRestartMessage }}
+              </span>
+            }
+          </div>
+        }
       </div>
     </div>
   </header>
 
-  <app-peripheral-pinout-dialog
-    *ngIf="selectedPeripheralPinoutType as pinoutType"
-    [deviceType]="pinoutType"
-    [settings]="selectedPeripheralPinoutDevice?.settings ?? {}"
-    [configuredPins]="selectedPeripheralPinoutDevice?.pins ?? []"
-    [hostBoardLabel]="activePinoutProfile?.label ?? deviceModel"
-    [hostPins]="activePinoutProfile?.pins ?? []"
-    (closed)="closePeripheralPinoutDialog()"
-    (showHostPinout)="openHostPinoutFromPeripheral()">
-  </app-peripheral-pinout-dialog>
+  @if (selectedPeripheralPinoutType; as pinoutType) {
+    <app-peripheral-pinout-dialog
+      [deviceType]="pinoutType"
+      [settings]="selectedPeripheralPinoutDevice?.settings ?? {}"
+      [configuredPins]="selectedPeripheralPinoutDevice?.pins ?? []"
+      [hostBoardLabel]="activePinoutProfile?.label ?? deviceModel"
+      [hostPins]="activePinoutProfile?.pins ?? []"
+      (closed)="closePeripheralPinoutDialog()"
+      (showHostPinout)="openHostPinoutFromPeripheral()">
+    </app-peripheral-pinout-dialog>
+  }
 
-  <div class="dialog-backdrop" *ngIf="showLoginDialog"
-       (click)="closeLoginDialog()" (keydown.escape)="closeLoginDialog()">
-    <section class="login-dialog" role="dialog" aria-modal="true"
-             aria-labelledby="login-title" (click)="$event.stopPropagation()">
-      <button class="dialog-close" type="button" aria-label="Close sign-in dialog"
-              [disabled]="networkAdminLoggingIn" (click)="closeLoginDialog()">×</button>
-      <p class="eyebrow">SYSTEM ACCESS</p>
-      <h2 id="login-title">Sign in</h2>
-      <p class="login-description">Use the Linux account that runs Kestro IoT and its sudo password.</p>
-      <p class="login-security-note">Sign in only over a trusted network; HTTPS or a VPN is recommended.</p>
-      <form class="login-form" (ngSubmit)="loginNetworkAdmin()">
-        <label>
-          System username
-          <input type="text" [(ngModel)]="networkAdminUsername" name="networkAdminUsername"
-                 autocomplete="username" required autofocus>
-        </label>
-        <label>
-          System password
-          <input type="password" [(ngModel)]="networkAdminPassword" name="networkAdminPassword"
-                 autocomplete="current-password" required>
-        </label>
-        <button type="submit" [disabled]="networkAdminLoggingIn">
-          {{ networkAdminLoggingIn ? 'Signing in…' : 'Sign in' }}
-        </button>
-        <p class="auth-error" *ngIf="networkAdminError" role="alert">{{ networkAdminError }}</p>
-      </form>
-    </section>
-  </div>
+  @if (showLoginDialog) {
+    <div class="dialog-backdrop"
+      (click)="closeLoginDialog()" (keydown.escape)="closeLoginDialog()">
+      <section class="login-dialog" role="dialog" aria-modal="true"
+        aria-labelledby="login-title" (click)="$event.stopPropagation()">
+        <button class="dialog-close" type="button" aria-label="Close sign-in dialog"
+        [disabled]="networkAdminLoggingIn" (click)="closeLoginDialog()">×</button>
+        <p class="eyebrow">SYSTEM ACCESS</p>
+        <h2 id="login-title">Sign in</h2>
+        <p class="login-description">Use the Linux account that runs Kestro IoT and its sudo password.</p>
+        <p class="login-security-note">Sign in only over a trusted network; HTTPS or a VPN is recommended.</p>
+        <form class="login-form" (ngSubmit)="loginNetworkAdmin()">
+          <label>
+            System username
+            <input type="text" [(ngModel)]="networkAdminUsername" name="networkAdminUsername"
+              autocomplete="username" required autofocus>
+          </label>
+          <label>
+            System password
+            <input type="password" [(ngModel)]="networkAdminPassword" name="networkAdminPassword"
+              autocomplete="current-password" required>
+          </label>
+          <button type="submit" [disabled]="networkAdminLoggingIn">
+            {{ networkAdminLoggingIn ? 'Signing in…' : 'Sign in' }}
+          </button>
+          @if (networkAdminError) {
+            <p class="auth-error" role="alert">{{ networkAdminError }}</p>
+          }
+        </form>
+      </section>
+    </div>
+  }
 
-  <div class="dialog-backdrop" *ngIf="showPinoutDialog"
-       (click)="closePinoutDialog()" (keydown.escape)="closePinoutDialog()">
-    <section class="pinout-dialog" role="dialog" aria-modal="true"
-             aria-labelledby="pinout-title" (click)="$event.stopPropagation()">
-      <div class="pinout-dialog-heading">
-        <div>
-          <p class="eyebrow">HARDWARE REFERENCE</p>
-          <h2 id="pinout-title">Header pinout</h2>
-        </div>
-        <button class="dialog-close" type="button" aria-label="Close pinout"
-                (click)="closePinoutDialog()">×</button>
-      </div>
-      <label class="pinout-profile">
-        Board profile
-        <select [ngModel]="pinoutProfileId"
-                (ngModelChange)="selectPinoutProfile($event)"
-                name="pinoutProfile">
-          <option [ngValue]="null">Select a board profile</option>
-          <option *ngFor="let profile of pinoutProfiles" [ngValue]="profile.id">
-            {{ profile.label }}
-          </option>
-        </select>
-      </label>
-      <p class="pinout-description" *ngIf="!pinoutProfileId">
-        The detected board is not recognized. Choose a profile to view its 26- or 40-pin header.
-      </p>
-      <div class="pinout-map pinout-odroid-map"
-           *ngIf="pinoutProfileId === 'odroid-c4'; else standardPinout">
-        <div class="pinout-odroid-headings" aria-hidden="true">
-          <span>Default Pin State</span>
-          <span>GPIO &amp; Export No</span>
-          <span>Net Name</span>
-          <span>Pin Number</span>
-          <span>Pin Number</span>
-          <span>Net Name</span>
-          <span>GPIO &amp; Export No</span>
-          <span>Default Pin State</span>
-        </div>
-        <div class="pinout-odroid-row" *ngFor="let row of pinoutRows">
-          <span class="pinout-odroid-cell">{{ row.left.defaultState }}</span>
-          <span class="pinout-odroid-cell">{{ row.left.gpioExportNo }}</span>
-          <span class="pinout-odroid-cell" [ngClass]="'pin-' + row.left.kind">
-            {{ row.left.netName }}
-          </span>
-          <span class="pinout-number">{{ row.left.number }}</span>
-          <span class="pinout-number">{{ row.right.number }}</span>
-          <span class="pinout-odroid-cell" [ngClass]="'pin-' + row.right.kind">
-            {{ row.right.netName }}
-          </span>
-          <span class="pinout-odroid-cell">{{ row.right.gpioExportNo }}</span>
-          <span class="pinout-odroid-cell">{{ row.right.defaultState }}</span>
-        </div>
-      </div>
-      <ng-template #standardPinout>
-        <div class="pinout-map" *ngIf="pinoutProfileId">
-          <div class="pinout-column-headings" aria-hidden="true">
-            <span>Pin</span><span>Signal / function</span>
-            <span>Signal / function</span><span>Pin</span>
+  @if (showPinoutDialog) {
+    <div class="dialog-backdrop"
+      (click)="closePinoutDialog()" (keydown.escape)="closePinoutDialog()">
+      <section class="pinout-dialog" role="dialog" aria-modal="true"
+        aria-labelledby="pinout-title" (click)="$event.stopPropagation()">
+        <div class="pinout-dialog-heading">
+          <div>
+            <p class="eyebrow">HARDWARE REFERENCE</p>
+            <h2 id="pinout-title">Header pinout</h2>
           </div>
-          <div class="pinout-row" *ngFor="let row of pinoutRows">
-            <span class="pinout-number">{{ row.left.number }}</span>
-            <span class="pinout-signal" [ngClass]="'pin-' + row.left.kind">{{ row.left.label }}</span>
-            <span class="pinout-signal" [ngClass]="'pin-' + row.right.kind">{{ row.right.label }}</span>
-            <span class="pinout-number">{{ row.right.number }}</span>
-          </div>
+          <button class="dialog-close" type="button" aria-label="Close pinout"
+          (click)="closePinoutDialog()">×</button>
         </div>
-      </ng-template>
-      <p class="pinout-note">
-        GPIO signals are 3.3V and are not 5V tolerant. Peripheral alternate functions can depend
-        on the board model and enabled overlays; verify the board documentation before wiring.
-      </p>
-      <p class="pinout-sources">
-        References:
-        <a href="https://pinout.xyz/" target="_blank" rel="noopener">Raspberry Pi pinout</a>
-        <span aria-hidden="true">·</span>
-        <a href="https://github.com/truenas/os/blob/54a090f952b13bbda21f911385adcccc927baa6c/sys/contrib/device-tree/src/arm64/amlogic/meson-sm1-odroid-c4.dts"
-           target="_blank" rel="noopener">ODROID-C4 Linux GPIO mapping</a>
-        <span aria-hidden="true">·</span>
-        <a href="https://github.com/TinkerBoard/gpio_lib_c/blob/57d4c4be7157414bed397a5cf655299bb74b2535/README.md"
-           target="_blank" rel="noopener">ASUS Tinker Board pin map</a>
-      </p>
-    </section>
-  </div>
+        <label class="pinout-profile">
+          Board profile
+          <select [ngModel]="pinoutProfileId"
+            (ngModelChange)="selectPinoutProfile($event)"
+            name="pinoutProfile">
+            <option [ngValue]="null">Select a board profile</option>
+            @for (profile of pinoutProfiles; track profile) {
+              <option [ngValue]="profile.id">
+                {{ profile.label }}
+              </option>
+            }
+          </select>
+        </label>
+        @if (!pinoutProfileId) {
+          <p class="pinout-description">
+            The detected board is not recognized. Choose a profile to view its 26- or 40-pin header.
+          </p>
+        }
+        @if (pinoutProfileId === 'odroid-c4') {
+          <div class="pinout-map pinout-odroid-map"
+            >
+            <div class="pinout-odroid-headings" aria-hidden="true">
+              <span>Default Pin State</span>
+              <span>GPIO &amp; Export No</span>
+              <span>Net Name</span>
+              <span>Pin Number</span>
+              <span>Pin Number</span>
+              <span>Net Name</span>
+              <span>GPIO &amp; Export No</span>
+              <span>Default Pin State</span>
+            </div>
+            @for (row of pinoutRows; track row) {
+              <div class="pinout-odroid-row">
+                <span class="pinout-odroid-cell">{{ row.left.defaultState }}</span>
+                <span class="pinout-odroid-cell">{{ row.left.gpioExportNo }}</span>
+                <span class="pinout-odroid-cell" [ngClass]="'pin-' + row.left.kind">
+                  {{ row.left.netName }}
+                </span>
+                <span class="pinout-number">{{ row.left.number }}</span>
+                <span class="pinout-number">{{ row.right.number }}</span>
+                <span class="pinout-odroid-cell" [ngClass]="'pin-' + row.right.kind">
+                  {{ row.right.netName }}
+                </span>
+                <span class="pinout-odroid-cell">{{ row.right.gpioExportNo }}</span>
+                <span class="pinout-odroid-cell">{{ row.right.defaultState }}</span>
+              </div>
+            }
+          </div>
+        } @else {
+          @if (pinoutProfileId) {
+            <div class="pinout-map">
+              <div class="pinout-column-headings" aria-hidden="true">
+                <span>Pin</span><span>Signal / function</span>
+                <span>Signal / function</span><span>Pin</span>
+              </div>
+              @for (row of pinoutRows; track row) {
+                <div class="pinout-row">
+                  <span class="pinout-number">{{ row.left.number }}</span>
+                  <span class="pinout-signal" [ngClass]="'pin-' + row.left.kind">{{ row.left.label }}</span>
+                  <span class="pinout-signal" [ngClass]="'pin-' + row.right.kind">{{ row.right.label }}</span>
+                  <span class="pinout-number">{{ row.right.number }}</span>
+                </div>
+              }
+            </div>
+          }
+        }
+        <p class="pinout-note">
+          GPIO signals are 3.3V and are not 5V tolerant. Peripheral alternate functions can depend
+          on the board model and enabled overlays; verify the board documentation before wiring.
+        </p>
+        <p class="pinout-sources">
+          References:
+          <a href="https://pinout.xyz/" target="_blank" rel="noopener">Raspberry Pi pinout</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/truenas/os/blob/54a090f952b13bbda21f911385adcccc927baa6c/sys/contrib/device-tree/src/arm64/amlogic/meson-sm1-odroid-c4.dts"
+          target="_blank" rel="noopener">ODROID-C4 Linux GPIO mapping</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/TinkerBoard/gpio_lib_c/blob/57d4c4be7157414bed397a5cf655299bb74b2535/README.md"
+          target="_blank" rel="noopener">ASUS Tinker Board pin map</a>
+        </p>
+      </section>
+    </div>
+  }
 
   <main>
     <section class="overview" aria-labelledby="overview-title">
@@ -180,15 +204,23 @@
           <div>
             <span class="health-caption">Kestro application</span>
             <strong>{{ applicationState === 'online' ? 'Online' : applicationState === 'offline' ? 'Offline' : 'Checking' }}</strong>
-            <span class="health-detail" *ngIf="applicationState === 'online'">
-              {{ applicationStatus }}
-              <ng-container *ngIf="applicationVersion"> · v{{ applicationVersion }}</ng-container>
-              <ng-container *ngIf="applicationBuildNumber !== null">
-                · Build #{{ applicationBuildNumber }}
-              </ng-container>
-            </span>
-            <span class="health-detail" *ngIf="applicationState === 'offline'">The status API could not be reached.</span>
-            <span class="health-detail" *ngIf="applicationState === 'checking'">Connecting to the local status API…</span>
+            @if (applicationState === 'online') {
+              <span class="health-detail">
+                {{ applicationStatus }}
+                @if (applicationVersion) {
+                  · v{{ applicationVersion }}
+                }
+                @if (applicationBuildNumber !== null) {
+                  · Build #{{ applicationBuildNumber }}
+                }
+              </span>
+            }
+            @if (applicationState === 'offline') {
+              <span class="health-detail">The status API could not be reached.</span>
+            }
+            @if (applicationState === 'checking') {
+              <span class="health-detail">Connecting to the local status API…</span>
+            }
           </div>
         </div>
         <div class="device-card">
@@ -203,135 +235,165 @@
       </div>
     </section>
 
-    <section class="hardware-permission-alert" *ngIf="hardwarePermissionErrors.length"
-             role="alert" aria-labelledby="hardware-permission-title">
-      <h2 id="hardware-permission-title">Hardware access problem</h2>
-      <p>
-        Permission was denied while accessing {{ hardwarePermissionErrors.join(', ') }}.
-        The dashboard is still available, but affected hardware may not work.
-      </p>
-      <p>
-        On the target, run <code>./11_setup_target.sh</code> from the repository to apply
-        the GPIO and I²C udev rules and group permissions. The setup restarts the
-        <code>kestro-iot</code> service so the group changes take effect.
-      </p>
-    </section>
+    @if (hardwarePermissionErrors.length) {
+      <section class="hardware-permission-alert"
+        role="alert" aria-labelledby="hardware-permission-title">
+        <h2 id="hardware-permission-title">Hardware access problem</h2>
+        <p>
+          Permission was denied while accessing {{ hardwarePermissionErrors.join(', ') }}.
+          The dashboard is still available, but affected hardware may not work.
+        </p>
+        <p>
+          On the target, run <code>./11_setup_target.sh</code> from the repository to apply
+          the GPIO and I²C udev rules and group permissions. The setup restarts the
+          <code>kestro-iot</code> service so the group changes take effect.
+        </p>
+      </section>
+    }
 
-    <section class="section logs-section" id="application-logs" aria-labelledby="logs-title"
-             *ngIf="showLogs && networkAdminAuthorized">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">DIAGNOSTICS</p>
-          <h2 id="logs-title">Application logs</h2>
-        </div>
-        <div class="log-heading-actions">
-          <span class="updated">Latest 2,000 entries · refreshes every 3 seconds</span>
-          <button class="log-icon-button" type="button" aria-label="Clear all logs"
-                  title="Clear all logs" [disabled]="clearingLogs || !applicationLogs.length"
-                  (click)="clearLogs()">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"
-                    fill="none" stroke="currentColor" stroke-width="1.8"
-                    stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
-          <button class="log-icon-button" type="button"
-                  [attr.aria-label]="scrollLockEnabled ? 'Disable scroll lock' : 'Enable scroll lock'"
-                  [attr.aria-pressed]="scrollLockEnabled"
-                  [title]="scrollLockEnabled ? 'Scroll lock enabled' : 'Scroll lock disabled'"
-                  (click)="toggleScrollLock()">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path *ngIf="scrollLockEnabled"
+    @if (showLogs && networkAdminAuthorized) {
+      <section class="section logs-section" id="application-logs" aria-labelledby="logs-title"
+        >
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">DIAGNOSTICS</p>
+            <h2 id="logs-title">Application logs</h2>
+          </div>
+          <div class="log-heading-actions">
+            <span class="updated">Latest 2,000 entries · refreshes every 3 seconds</span>
+            <button class="log-icon-button" type="button" aria-label="Clear all logs"
+              title="Clear all logs" [disabled]="clearingLogs || !applicationLogs.length"
+              (click)="clearLogs()">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"
+                  fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button class="log-icon-button" type="button"
+              [attr.aria-label]="scrollLockEnabled ? 'Disable scroll lock' : 'Enable scroll lock'"
+              [attr.aria-pressed]="scrollLockEnabled"
+              [title]="scrollLockEnabled ? 'Scroll lock enabled' : 'Scroll lock disabled'"
+              (click)="toggleScrollLock()">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                @if (scrollLockEnabled) {
+                  <path
                     d="M7 10V7a5 5 0 0 1 10 0v3m-12 0h14v11H5z"
                     fill="none" stroke="currentColor" stroke-width="1.8"
                     stroke-linecap="round" stroke-linejoin="round"/>
-              <path *ngIf="!scrollLockEnabled"
+                }
+                @if (!scrollLockEnabled) {
+                  <path
                     d="M7 10V7a5 5 0 0 1 9.5-2M5 10h14v11H5zm7 4v3"
                     fill="none" stroke="currentColor" stroke-width="1.8"
                     stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </button>
+                }
+              </svg>
+            </button>
+          </div>
         </div>
-      </div>
-      <p class="error-message" *ngIf="logsUnavailable" role="alert">
-        Could not load application logs.
-      </p>
-      <p class="error-message" *ngIf="logsActionError" role="alert">{{ logsActionError }}</p>
-      <div class="log-table-scroll" #logScrollContainer tabindex="0"
-           aria-label="Application log entries"
-           *ngIf="!logsUnavailable && applicationLogs.length">
-        <table class="log-table">
-          <thead>
-            <tr>
-              <th scope="col">Timestamp</th>
-              <th scope="col">
-                <div class="log-filter-heading">
-                  <span>Level</span>
-                  <button class="log-filter-button" type="button" aria-label="Filter by level"
-                          [attr.aria-expanded]="activeLogFilter === 'level'"
-                          (click)="toggleLogFilter('level')">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5z" fill="none"
+        @if (logsUnavailable) {
+          <p class="error-message" role="alert">
+            Could not load application logs.
+          </p>
+        }
+        @if (logsActionError) {
+          <p class="error-message" role="alert">{{ logsActionError }}</p>
+        }
+        @if (!logsUnavailable && applicationLogs.length) {
+          <div class="log-table-scroll" #logScrollContainer tabindex="0"
+            aria-label="Application log entries"
+            >
+            <table class="log-table">
+              <thead>
+                <tr>
+                  <th scope="col">Timestamp</th>
+                  <th scope="col">
+                    <div class="log-filter-heading">
+                      <span>Level</span>
+                      <button class="log-filter-button" type="button" aria-label="Filter by level"
+                        [attr.aria-expanded]="activeLogFilter === 'level'"
+                        (click)="toggleLogFilter('level')">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5z" fill="none"
                             stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                    </svg>
-                  </button>
-                  <div class="log-filter-menu" *ngIf="activeLogFilter === 'level'">
-                    <label *ngFor="let level of logLevels">
-                      <input type="checkbox" [checked]="isLogLevelSelected(level)"
-                             (change)="setLogLevelSelected(level, $event)">
-                      {{ level }}
-                    </label>
-                  </div>
-                </div>
-              </th>
-              <th scope="col">
-                <div class="log-filter-heading">
-                  <span>Category</span>
-                  <button class="log-filter-button" type="button" aria-label="Filter by category"
-                          [attr.aria-expanded]="activeLogFilter === 'category'"
-                          (click)="toggleLogFilter('category')">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5z" fill="none"
+                        </svg>
+                      </button>
+                      @if (activeLogFilter === 'level') {
+                        <div class="log-filter-menu">
+                          @for (level of logLevels; track level) {
+                            <label>
+                              <input type="checkbox" [checked]="isLogLevelSelected(level)"
+                                (change)="setLogLevelSelected(level, $event)">
+                              {{ level }}
+                            </label>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </th>
+                  <th scope="col">
+                    <div class="log-filter-heading">
+                      <span>Category</span>
+                      <button class="log-filter-button" type="button" aria-label="Filter by category"
+                        [attr.aria-expanded]="activeLogFilter === 'category'"
+                        (click)="toggleLogFilter('category')">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5z" fill="none"
                             stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                    </svg>
-                  </button>
-                  <div class="log-filter-menu" *ngIf="activeLogFilter === 'category'">
-                    <label *ngFor="let category of availableLogCategories">
-                      <input type="checkbox" [checked]="isLogCategorySelected(category)"
-                             (change)="setLogCategorySelected(category, $event)">
-                      {{ category | titlecase }}
-                    </label>
-                  </div>
-                </div>
-              </th>
-              <th scope="col">Message</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let entry of filteredApplicationLogs"
-                [ngClass]="'log-' + entry.level.toLowerCase()">
-              <td><time [attr.datetime]="entry.timestamp">{{ entry.timestamp | date:'MMM d, y, h:mm:ss.SSS a' }}</time></td>
-              <td><span class="log-level">{{ entry.level }}</span></td>
-              <td>{{ entry.category }}</td>
-              <td class="log-message">
-                <span>{{ entry.message }}</span>
-                <small>{{ entry.logger }}</small>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="empty-state" *ngIf="!logsUnavailable && filteredApplicationLogs.length === 0">
-        No log entries match the selected filters.
-      </p>
-    </section>
+                        </svg>
+                      </button>
+                      @if (activeLogFilter === 'category') {
+                        <div class="log-filter-menu">
+                          @for (category of availableLogCategories; track category) {
+                            <label>
+                              <input type="checkbox" [checked]="isLogCategorySelected(category)"
+                                (change)="setLogCategorySelected(category, $event)">
+                              {{ category | titlecase }}
+                            </label>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </th>
+                  <th scope="col">Message</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (entry of filteredApplicationLogs; track entry) {
+                  <tr
+                    [ngClass]="'log-' + entry.level.toLowerCase()">
+                    <td><time [attr.datetime]="entry.timestamp">{{ entry.timestamp | date:'MMM d, y, h:mm:ss.SSS a' }}</time></td>
+                    <td><span class="log-level">{{ entry.level }}</span></td>
+                    <td>{{ entry.category }}</td>
+                    <td class="log-message">
+                      <span>{{ entry.message }}</span>
+                      <small>{{ entry.logger }}</small>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (!logsUnavailable && filteredApplicationLogs.length === 0) {
+          <p class="empty-state">
+            No log entries match the selected filters.
+          </p>
+        }
+      </section>
+    }
 
-    <p class="error-message" *ngIf="peripheralError" role="alert">
-      Could not load configured peripherals. Check the application API and try again.
-    </p>
-    <p class="error-message" *ngIf="peripheralDetailsError && !peripheralError" role="alert">
-      Device details are unavailable; showing device names only.
-    </p>
+    @if (peripheralError) {
+      <p class="error-message" role="alert">
+        Could not load configured peripherals. Check the application API and try again.
+      </p>
+    }
+    @if (peripheralDetailsError && !peripheralError) {
+      <p class="error-message" role="alert">
+        Device details are unavailable; showing device names only.
+      </p>
+    }
 
     <section class="detail-grid" aria-label="Peripheral readings and GPIO status">
       <article class="detail-card">
@@ -340,17 +402,27 @@
             <p class="eyebrow">LIVE DATA</p>
             <h2>Sensor readings</h2>
           </div>
-          <span class="live-indicator" *ngIf="!sensorError"><span class="status-dot"></span>Live</span>
+          @if (!sensorError) {
+            <span class="live-indicator"><span class="status-dot"></span>Live</span>
+          }
         </div>
-        <p class="error-message" *ngIf="sensorError" role="alert">Sensor data is unavailable.</p>
-        <ul class="data-list" *ngIf="!sensorError && readings.length > 0">
-          <li *ngFor="let reading of readings">
-            <span>{{ reading.name }}</span><strong>{{ reading.value }}</strong>
-          </li>
-        </ul>
-        <p class="empty-state" *ngIf="!sensorError && readings.length === 0">
-          {{ lastChecked ? 'No sensor readings have been reported yet.' : 'Waiting for sensor data…' }}
-        </p>
+        @if (sensorError) {
+          <p class="error-message" role="alert">Sensor data is unavailable.</p>
+        }
+        @if (!sensorError && readings.length > 0) {
+          <ul class="data-list">
+            @for (reading of readings; track reading) {
+              <li>
+                <span>{{ reading.name }}</span><strong>{{ reading.value }}</strong>
+              </li>
+            }
+          </ul>
+        }
+        @if (!sensorError && readings.length === 0) {
+          <p class="empty-state">
+            {{ lastChecked ? 'No sensor readings have been reported yet.' : 'Waiting for sensor data…' }}
+          </p>
+        }
       </article>
 
       <article class="detail-card">
@@ -359,49 +431,62 @@
             <p class="eyebrow">PIN STATE</p>
             <h2>GPIO channels</h2>
           </div>
-          <span class="live-indicator" *ngIf="!gpioError"><span class="status-dot"></span>Live</span>
+          @if (!gpioError) {
+            <span class="live-indicator"><span class="status-dot"></span>Live</span>
+          }
         </div>
-        <p class="error-message" *ngIf="gpioError" role="alert">GPIO status is unavailable.</p>
-        <p class="error-message" *ngIf="gpioActionError" role="alert">{{ gpioActionError }}</p>
-        <ul class="data-list" *ngIf="!gpioError && pinStatuses.length > 0">
-          <li *ngFor="let pin of pinStatuses">
-            <button *ngIf="pin.kind === 'Output'; else readOnlyPin"
+        @if (gpioError) {
+          <p class="error-message" role="alert">GPIO status is unavailable.</p>
+        }
+        @if (gpioActionError) {
+          <p class="error-message" role="alert">{{ gpioActionError }}</p>
+        }
+        @if (!gpioError && pinStatuses.length > 0) {
+          <ul class="data-list">
+            @for (pin of pinStatuses; track pin) {
+              <li>
+                @if (pin.kind === 'Output') {
+                  <button
                     class="gpio-output-toggle" type="button"
                     [disabled]="gpioTogglePending[pin.name]"
                     [attr.aria-busy]="gpioTogglePending[pin.name]"
                     [attr.aria-label]="'Toggle ' + pin.name + ' output (currently ' + pin.value + ')'"
                     [attr.aria-pressed]="pin.value === 'High'"
                     (click)="toggleGpioOutput(pin)">
-              <span class="gpio-output-name">
-                <strong>{{ pin.name }}</strong>
-                <small>Output · Click to toggle</small>
-              </span>
-              <span class="gpio-output-control">
-                <strong class="gpio-output-level">
-                  {{ gpioTogglePending[pin.name] ? 'Switching…' : pin.value }}
-                </strong>
-                <span class="gpio-switch" [class.is-on]="pin.value === 'High'" aria-hidden="true">
-                  <span class="gpio-switch-text">{{ pin.value === 'High' ? 'ON' : 'OFF' }}</span>
-                  <span class="gpio-switch-thumb"></span>
-                </span>
-              </span>
-            </button>
-            <ng-template #readOnlyPin>
-              <span>{{ pin.name }} <small>{{ pin.kind }}</small></span>
-              <strong>{{ pin.value }}</strong>
-            </ng-template>
-          </li>
-        </ul>
-        <p class="empty-state" *ngIf="!gpioError && pinStatuses.length === 0">
-          {{ lastChecked ? 'No GPIO channels are reporting a state.' : 'Waiting for GPIO status…' }}
-        </p>
+                    <span class="gpio-output-name">
+                      <strong>{{ pin.name }}</strong>
+                      <small>Output · Click to toggle</small>
+                    </span>
+                    <span class="gpio-output-control">
+                      <strong class="gpio-output-level">
+                        {{ gpioTogglePending[pin.name] ? 'Switching…' : pin.value }}
+                      </strong>
+                      <span class="gpio-switch" [class.is-on]="pin.value === 'High'" aria-hidden="true">
+                        <span class="gpio-switch-text">{{ pin.value === 'High' ? 'ON' : 'OFF' }}</span>
+                        <span class="gpio-switch-thumb"></span>
+                      </span>
+                    </span>
+                  </button>
+                } @else {
+                  <span>{{ pin.name }} <small>{{ pin.kind }}</small></span>
+                  <strong>{{ pin.value }}</strong>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (!gpioError && pinStatuses.length === 0) {
+          <p class="empty-state">
+            {{ lastChecked ? 'No GPIO channels are reporting a state.' : 'Waiting for GPIO status…' }}
+          </p>
+        }
       </article>
     </section>
 
     <app-configuration-panel [modules]="peripheralModules"
-                             [adminAuthorized]="networkAdminAuthorized"
-                             (pinoutRequested)="openPeripheralPinout($event)"
-                             (sessionExpired)="onConfigurationSessionExpired()">
+      [adminAuthorized]="networkAdminAuthorized"
+      (pinoutRequested)="openPeripheralPinout($event)"
+      (sessionExpired)="onConfigurationSessionExpired()">
     </app-configuration-panel>
 
     <section class="section network-section" aria-labelledby="network-title">
@@ -410,190 +495,222 @@
           <p class="eyebrow">NETWORK MANAGER</p>
           <h2 id="network-title">
             <button type="button" class="section-collapse-toggle"
-                    [attr.aria-expanded]="networkExpanded"
-                    aria-controls="network-connections-content"
-                    (click)="networkExpanded = !networkExpanded">
+              [attr.aria-expanded]="networkExpanded"
+              aria-controls="network-connections-content"
+              (click)="networkExpanded = !networkExpanded">
               <span>Network connections</span>
               <span class="section-chevron" aria-hidden="true"></span>
             </button>
           </h2>
         </div>
         <div class="network-heading-actions">
-          <span class="live-indicator" *ngIf="!networkError"><span class="status-dot"></span>Live</span>
-          <button type="button" class="network-add-button"
-                  *ngIf="networkAdminAuthorized && !networkError"
-                  (click)="startNetworkConnectionCreation()">
-            Add connection
-          </button>
+          @if (!networkError) {
+            <span class="live-indicator"><span class="status-dot"></span>Live</span>
+          }
+          @if (networkAdminAuthorized && !networkError) {
+            <button type="button" class="network-add-button"
+              (click)="startNetworkConnectionCreation()">
+              Add connection
+            </button>
+          }
         </div>
       </div>
 
       <div id="network-connections-content" [hidden]="!networkExpanded">
-        <p class="error-message" *ngIf="networkError" role="alert">
-          NetworkManager connections are unavailable.
-        </p>
+        @if (networkError) {
+          <p class="error-message" role="alert">
+            NetworkManager connections are unavailable.
+          </p>
+        }
 
-        <div class="network-grid" *ngIf="!networkError">
-        <section class="network-monitor-panel" *ngIf="networkAdminAuthorized">
-          <div class="network-monitor-heading">
-            <div>
-              <h3>Monitored interfaces</h3>
-              <p class="network-help">Choose an interface-bound connection to monitor and give it a display name.</p>
-            </div>
-          </div>
-          <div class="network-monitor-add">
-            <label>
-              Interface
-              <select [(ngModel)]="networkMonitorInterfaceToAdd"
+        @if (!networkError) {
+          <div class="network-grid">
+            @if (networkAdminAuthorized) {
+              <section class="network-monitor-panel">
+                <div class="network-monitor-heading">
+                  <div>
+                    <h3>Monitored interfaces</h3>
+                    <p class="network-help">Choose an interface-bound connection to monitor and give it a display name.</p>
+                  </div>
+                </div>
+                <div class="network-monitor-add">
+                  <label>
+                    Interface
+                    <select [(ngModel)]="networkMonitorInterfaceToAdd"
                       name="networkMonitorInterface"
                       [disabled]="networkMonitorLoading || networkMonitorSaving
                         || availableNetworkMonitorConnections.length === 0">
-                <option value="">Select an interface</option>
-                <option *ngFor="let connection of availableNetworkMonitorConnections"
-                        [value]="connection.interface_name">
-                  {{ connection.interface_name }} · {{ networkMonitorTypeLabel(connection.type) }}
-                </option>
-              </select>
-            </label>
-            <button type="button" class="network-add-button"
+                      <option value="">Select an interface</option>
+                      @for (connection of availableNetworkMonitorConnections; track connection) {
+                        <option
+                          [value]="connection.interface_name">
+                          {{ connection.interface_name }} · {{ networkMonitorTypeLabel(connection.type) }}
+                        </option>
+                      }
+                    </select>
+                  </label>
+                  <button type="button" class="network-add-button"
                     (click)="addMonitoredNetworkInterface()"
                     [disabled]="networkMonitorLoading || networkMonitorSaving
                       || !networkMonitorInterfaceToAdd">
-              {{ networkMonitorSaving ? 'Saving…' : 'Add to monitor' }}
-            </button>
-          </div>
-          <p class="network-help" *ngIf="availableNetworkMonitorConnections.length === 0
-                                       && !networkMonitorLoading">
-            No unmonitored, interface-bound Ethernet or wireless connections are available.
-          </p>
-          <p class="network-help" *ngIf="networkMonitorLoading">Loading monitored interfaces…</p>
-          <div class="network-monitor-entry" *ngFor="let monitor of monitoredNetworkInterfaces">
-            <span>{{ monitor.interface }}</span>
-            <label>
-              Display name
-              <input type="text" [(ngModel)]="monitor.name"
-                     [name]="'networkMonitorName-' + monitor.id"
-                     maxlength="64" [disabled]="networkMonitorSaving">
-            </label>
-            <div class="network-monitor-actions network-actions">
-              <button type="button" class="network-add-button"
-                      (click)="saveMonitoredNetworkInterface(monitor)"
-                      [disabled]="networkMonitorSaving || !monitor.name.trim()">
-                Save name
-              </button>
-              <button type="button" class="delete-button"
-                      (click)="removeMonitoredNetworkInterface(monitor)"
-                      [disabled]="networkMonitorSaving">
-                Remove
-              </button>
-            </div>
-          </div>
-          <p class="network-monitor-message" [class.error]="networkMonitorError"
-             *ngIf="networkMonitorMessage" [attr.role]="networkMonitorError ? 'alert' : 'status'">
-            {{ networkMonitorMessage }}
-          </p>
-        </section>
-        <ng-template #networkConnectionEditor>
-          <h3>{{ networkCreating ? 'New connection' : selectedNetworkConnection?.id || 'Edit connection' }}</h3>
-          <label *ngIf="networkCreating">
-            Connection type
-            <select [ngModel]="networkNewType" name="networkType"
+                    {{ networkMonitorSaving ? 'Saving…' : 'Add to monitor' }}
+                  </button>
+                </div>
+                @if (availableNetworkMonitorConnections.length === 0
+                  && !networkMonitorLoading) {
+                  <p class="network-help">
+                    No unmonitored, interface-bound Ethernet or wireless connections are available.
+                  </p>
+                }
+                @if (networkMonitorLoading) {
+                  <p class="network-help">Loading monitored interfaces…</p>
+                }
+                @for (monitor of monitoredNetworkInterfaces; track monitor) {
+                  <div class="network-monitor-entry">
+                    <span>{{ monitor.interface }}</span>
+                    <label>
+                      Display name
+                      <input type="text" [(ngModel)]="monitor.name"
+                        [name]="'networkMonitorName-' + monitor.id"
+                        maxlength="64" [disabled]="networkMonitorSaving">
+                    </label>
+                    <div class="network-monitor-actions network-actions">
+                      <button type="button" class="network-add-button"
+                        (click)="saveMonitoredNetworkInterface(monitor)"
+                        [disabled]="networkMonitorSaving || !monitor.name.trim()">
+                        Save name
+                      </button>
+                      <button type="button" class="delete-button"
+                        (click)="removeMonitoredNetworkInterface(monitor)"
+                        [disabled]="networkMonitorSaving">
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                }
+                @if (networkMonitorMessage) {
+                  <p class="network-monitor-message" [class.error]="networkMonitorError"
+                    [attr.role]="networkMonitorError ? 'alert' : 'status'">
+                    {{ networkMonitorMessage }}
+                  </p>
+                }
+              </section>
+            }
+            <ng-template #networkConnectionEditor>
+              <h3>{{ networkCreating ? 'New connection' : selectedNetworkConnection?.id || 'Edit connection' }}</h3>
+              @if (networkCreating) {
+                <label>
+                  Connection type
+                  <select [ngModel]="networkNewType" name="networkType"
                     (ngModelChange)="setNetworkCreationType($event)">
-              <option value="wifi">Wi-Fi</option>
-              <option value="ethernet">Ethernet</option>
-            </select>
-          </label>
-          <label>
-            Connection name
-            <input type="text" [(ngModel)]="selectedNetworkConnection!.id" name="networkId"
-                   placeholder="Defaults to the SSID or Wired connection">
-          </label>
-          <label *ngIf="networkCreating && networkNewType === 'wifi'">
-            Wi-Fi network name (SSID)
-            <input type="text" [(ngModel)]="networkNewSsid" name="networkSsid"
-                   maxlength="32" autocomplete="off" required>
-          </label>
-          <label *ngIf="!networkCreating && selectedNetworkConnection?.type === '802-11-wireless'">
-            Wi-Fi network name (SSID)
-            <input type="text" [(ngModel)]="selectedNetworkConnection!.ssid" name="networkSsid"
-                   maxlength="32" autocomplete="off" required>
-          </label>
-          <label *ngIf="selectedNetworkConnection?.type === '802-11-wireless'">
-            Wi-Fi password
-            <input type="password" [(ngModel)]="networkNewPassword" name="networkPassword"
-                   autocomplete="new-password">
-          </label>
-          <p class="network-help" *ngIf="networkCreating && networkNewType === 'wifi'">
-            Leave the password blank for an open Wi-Fi network.
-          </p>
-          <p class="network-help"
-             *ngIf="!networkCreating && selectedNetworkConnection?.type === '802-11-wireless'">
-            Leave the password blank to keep the current Wi-Fi password.
-          </p>
-          <label>
-            Interface name
-            <input type="text" [(ngModel)]="selectedNetworkConnection!.interface_name"
-                   name="networkInterface" placeholder="Use any interface">
-          </label>
-          <label>
-            IPv4 method
-            <select [ngModel]="selectedNetworkConnection!.ipv4_method" name="networkIpv4Method"
-                    (ngModelChange)="setNetworkIpv4Method($event)">
-              <option value="auto">Automatic (DHCP)</option>
-              <option value="manual">Manual</option>
-              <option value="shared">Shared (DHCP server)</option>
-              <option value="link-local">Link-local</option>
-              <option value="disabled">Disabled</option>
-            </select>
-          </label>
-          <ng-container *ngIf="selectedNetworkConnection?.ipv4_method === 'manual'
-                               || selectedNetworkConnection?.ipv4_method === 'shared'">
-            <label>
-              IPv4 address
-              <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_address"
-                     name="networkIpv4Address"
-                     placeholder="192.168.1.50" autocomplete="off"
-                     [required]="selectedNetworkConnection?.ipv4_method === 'manual'">
-            </label>
-            <label>
-              Subnet / CIDR
-              <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_prefix"
-                     name="networkIpv4Prefix"
-                     placeholder="24 or 255.255.255.0" autocomplete="off"
-                     [required]="selectedNetworkConnection?.ipv4_method === 'manual'">
-            </label>
-            <label>
-              Gateway
-              <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_gateway"
-                     name="networkIpv4Gateway"
-                     placeholder="192.168.1.1" autocomplete="off">
-            </label>
-          </ng-container>
-          <ng-container *ngIf="selectedNetworkConnection?.ipv4_method === 'shared'">
-            <label>
-              DHCP range start
-              <input type="text" [(ngModel)]="selectedNetworkConnection!.shared_dhcp_range_start"
-                     name="sharedDhcpRangeStart" placeholder="192.168.1.100" autocomplete="off">
-            </label>
-            <label>
-              DHCP range end
-              <input type="text" [(ngModel)]="selectedNetworkConnection!.shared_dhcp_range_end"
-                     name="sharedDhcpRangeEnd" placeholder="192.168.1.200" autocomplete="off">
-            </label>
-            <p class="network-help">
-              Shared mode starts NetworkManager’s DHCP service. Leave both range fields blank
-              to use its default range; a custom range requires an IPv4 address and subnet.
-            </p>
-          </ng-container>
-          <p class="network-help" *ngIf="selectedNetworkConnection?.ipv4_method === 'auto'">
-            IPv4 addresses will be assigned automatically by DHCP.
-          </p>
-          <label class="checkbox-row">
-            <input type="checkbox" [(ngModel)]="selectedNetworkConnection!.autoconnect" name="networkAutoconnect">
-            Connect automatically
-          </label>
-          <div class="network-actions">
-            <button type="button" (click)="saveNetworkConnection()"
+                    <option value="wifi">Wi-Fi</option>
+                    <option value="ethernet">Ethernet</option>
+                  </select>
+                </label>
+              }
+              <label>
+                Connection name
+                <input type="text" [(ngModel)]="selectedNetworkConnection!.id" name="networkId"
+                  placeholder="Defaults to the SSID or Wired connection">
+              </label>
+              @if (networkCreating && networkNewType === 'wifi') {
+                <label>
+                  Wi-Fi network name (SSID)
+                  <input type="text" [(ngModel)]="networkNewSsid" name="networkSsid"
+                    maxlength="32" autocomplete="off" required>
+                </label>
+              }
+              @if (!networkCreating && selectedNetworkConnection?.type === '802-11-wireless') {
+                <label>
+                  Wi-Fi network name (SSID)
+                  <input type="text" [(ngModel)]="selectedNetworkConnection!.ssid" name="networkSsid"
+                    maxlength="32" autocomplete="off" required>
+                </label>
+              }
+              @if (selectedNetworkConnection?.type === '802-11-wireless') {
+                <label>
+                  Wi-Fi password
+                  <input type="password" [(ngModel)]="networkNewPassword" name="networkPassword"
+                    autocomplete="new-password">
+                </label>
+              }
+              @if (networkCreating && networkNewType === 'wifi') {
+                <p class="network-help">
+                  Leave the password blank for an open Wi-Fi network.
+                </p>
+              }
+              @if (!networkCreating && selectedNetworkConnection?.type === '802-11-wireless') {
+                <p class="network-help"
+                  >
+                  Leave the password blank to keep the current Wi-Fi password.
+                </p>
+              }
+              <label>
+                Interface name
+                <input type="text" [(ngModel)]="selectedNetworkConnection!.interface_name"
+                  name="networkInterface" placeholder="Use any interface">
+              </label>
+              <label>
+                IPv4 method
+                <select [ngModel]="selectedNetworkConnection!.ipv4_method" name="networkIpv4Method"
+                  (ngModelChange)="setNetworkIpv4Method($event)">
+                  <option value="auto">Automatic (DHCP)</option>
+                  <option value="manual">Manual</option>
+                  <option value="shared">Shared (DHCP server)</option>
+                  <option value="link-local">Link-local</option>
+                  <option value="disabled">Disabled</option>
+                </select>
+              </label>
+              @if (selectedNetworkConnection?.ipv4_method === 'manual'
+                || selectedNetworkConnection?.ipv4_method === 'shared') {
+                <label>
+                  IPv4 address
+                  <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_address"
+                    name="networkIpv4Address"
+                    placeholder="192.168.1.50" autocomplete="off"
+                    [required]="selectedNetworkConnection?.ipv4_method === 'manual'">
+                </label>
+                <label>
+                  Subnet / CIDR
+                  <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_prefix"
+                    name="networkIpv4Prefix"
+                    placeholder="24 or 255.255.255.0" autocomplete="off"
+                    [required]="selectedNetworkConnection?.ipv4_method === 'manual'">
+                </label>
+                <label>
+                  Gateway
+                  <input type="text" [(ngModel)]="selectedNetworkConnection!.ipv4_gateway"
+                    name="networkIpv4Gateway"
+                    placeholder="192.168.1.1" autocomplete="off">
+                </label>
+              }
+              @if (selectedNetworkConnection?.ipv4_method === 'shared') {
+                <label>
+                  DHCP range start
+                  <input type="text" [(ngModel)]="selectedNetworkConnection!.shared_dhcp_range_start"
+                    name="sharedDhcpRangeStart" placeholder="192.168.1.100" autocomplete="off">
+                </label>
+                <label>
+                  DHCP range end
+                  <input type="text" [(ngModel)]="selectedNetworkConnection!.shared_dhcp_range_end"
+                    name="sharedDhcpRangeEnd" placeholder="192.168.1.200" autocomplete="off">
+                </label>
+                <p class="network-help">
+                  Shared mode starts NetworkManager’s DHCP service. Leave both range fields blank
+                  to use its default range; a custom range requires an IPv4 address and subnet.
+                </p>
+              }
+              @if (selectedNetworkConnection?.ipv4_method === 'auto') {
+                <p class="network-help">
+                  IPv4 addresses will be assigned automatically by DHCP.
+                </p>
+              }
+              <label class="checkbox-row">
+                <input type="checkbox" [(ngModel)]="selectedNetworkConnection!.autoconnect" name="networkAutoconnect">
+                Connect automatically
+              </label>
+              <div class="network-actions">
+                <button type="button" (click)="saveNetworkConnection()"
                     [disabled]="networkSaving || !networkAdminAuthorized
                       || (networkCreating && networkNewType === 'wifi' && !networkNewSsid)
                       || (selectedNetworkConnection?.ipv4_method === 'manual'
@@ -602,102 +719,125 @@
                       || (!networkCreating
                         && selectedNetworkConnection?.type === '802-11-wireless'
                         && !selectedNetworkConnection?.ssid)">
-              {{ networkSaving ? (networkCreating ? 'Creating…' : 'Saving…')
-                : (networkCreating ? 'Create connection' : 'Save connection') }}
-            </button>
-            <button *ngIf="networkCreating" class="network-cancel-button" type="button"
+                  {{ networkSaving ? (networkCreating ? 'Creating…' : 'Saving…')
+                  : (networkCreating ? 'Create connection' : 'Save connection') }}
+                </button>
+                @if (networkCreating) {
+                  <button class="network-cancel-button" type="button"
                     (click)="cancelNetworkConnectionCreation()"
                     [disabled]="networkSaving">
-              Cancel
-            </button>
-            <button *ngIf="!networkCreating" class="delete-button" type="button"
+                    Cancel
+                  </button>
+                }
+                @if (!networkCreating) {
+                  <button class="delete-button" type="button"
                     (click)="deleteNetworkConnection()"
                     [disabled]="networkDeleting || !networkAdminAuthorized">
-              {{ networkDeleting ? 'Deleting…' : 'Delete' }}
-            </button>
-            <span class="save-message" [class.error]="networkSaveMessage.includes('Could')">
-              {{ networkSaveMessage }}
-            </span>
-            <span class="save-message" [class.error]="networkDeleteMessage.includes('Could')">
-              {{ networkDeleteMessage }}
-            </span>
-          </div>
-        </ng-template>
-        <article class="detail-card network-list">
-          <ul class="data-list">
-            <li class="network-row" *ngFor="let connection of networkStatusConnections"
-                [class.selected]="networkAdminAuthorized && selectedNetworkConnection?.uuid === connection.uuid"
+                    {{ networkDeleting ? 'Deleting…' : 'Delete' }}
+                  </button>
+                }
+                <span class="save-message" [class.error]="networkSaveMessage.includes('Could')">
+                  {{ networkSaveMessage }}
+                </span>
+                <span class="save-message" [class.error]="networkDeleteMessage.includes('Could')">
+                  {{ networkDeleteMessage }}
+                </span>
+              </div>
+            </ng-template>
+            <article class="detail-card network-list">
+              <ul class="data-list">
+                @for (connection of networkStatusConnections; track connection) {
+                  <li class="network-row"
+                    [class.selected]="networkAdminAuthorized && selectedNetworkConnection?.uuid === connection.uuid"
                 [class.network-row-selectable]="networkAdminAuthorized
                   && !isNetworkConnectionReadOnly(connection)"
-                [class.active-row]="connection.active"
-                (click)="selectNetworkConnectionByUuid(connection.uuid)">
-              <span class="network-row-heading network-heading-actions">
-                <span>
-                  {{ connection.id || 'Unnamed connection' }}
-                  <small>{{ connection.type || 'unknown' }}</small>
-                </span>
-                <span class="network-row-actions">
-                  <button *ngIf="!connection.active && !isNetworkConnectionReadOnly(connection)"
-                          type="button" class="network-add-button network-activate-button"
-                          [disabled]="networkActivatingUuid !== null"
-                          [attr.aria-label]="'Activate ' + (connection.id || 'network connection')"
-                          (click)="activateNetworkConnection(connection); $event.stopPropagation()">
-                    {{ networkActivatingUuid === connection.uuid ? 'Activating…' : 'Activate' }}
-                  </button>
-                  <span class="network-interface-label"
-                        [class.monitored]="!!connection.monitor_name"
+                    [class.active-row]="connection.active"
+                    (click)="selectNetworkConnectionByUuid(connection.uuid)">
+                    <span class="network-row-heading network-heading-actions">
+                      <span>
+                        {{ connection.id || 'Unnamed connection' }}
+                        <small>{{ connection.type || 'unknown' }}</small>
+                      </span>
+                      <span class="network-row-actions">
+                        @if (!connection.active && !isNetworkConnectionReadOnly(connection)) {
+                          <button
+                            type="button" class="network-add-button network-activate-button"
+                            [disabled]="networkActivatingUuid !== null"
+                            [attr.aria-label]="'Activate ' + (connection.id || 'network connection')"
+                            (click)="activateNetworkConnection(connection); $event.stopPropagation()">
+                            {{ networkActivatingUuid === connection.uuid ? 'Activating…' : 'Activate' }}
+                          </button>
+                        }
+                        <span class="network-interface-label"
+                          [class.monitored]="!!connection.monitor_name"
                         [attr.title]="connection.monitor_name
                           ? 'Monitored as ' + connection.monitor_name : null">
-                    {{ connection.interface_name || 'Any interface' }}
-                    <small *ngIf="connection.monitor_name">
-                      Monitored: {{ connection.monitor_name }}
-                    </small>
-                  </span>
-                </span>
-              </span>
-              <span class="network-row-ip-labels">
-                <small class="active-label" [class.available-label]="!connection.active">
-                  {{ connection.active ? 'Active' : 'Available' }}
-                </small>
-                <small class="active-label network-ip-label"
-                       *ngFor="let address of connection.ip_addresses">
-                  {{ address }}
-                </small>
-                <small class="active-label available-label"
-                       *ngIf="isNetworkConnectionReadOnly(connection)">
-                  Read-only
-                </small>
-              </span>
-              <small *ngIf="networkActivationConnectionUuid === connection.uuid && networkActivationMessage"
-                     class="network-activation-message"
-                     [class.error]="networkActivationError"
-                     [attr.role]="networkActivationError ? 'alert' : 'status'">
-                {{ networkActivationMessage }}
-              </small>
-              <div class="network-editor"
-                   *ngIf="networkAdminAuthorized && !networkCreating
-                     && selectedNetworkConnection?.uuid === connection.uuid
-                     && !isNetworkConnectionReadOnly(connection)"
-                   (click)="$event.stopPropagation()">
-                <ng-container *ngTemplateOutlet="networkConnectionEditor"></ng-container>
-              </div>
-            </li>
-            <li class="network-row selected"
-                *ngIf="networkAdminAuthorized && networkCreating">
-              <div class="network-editor" (click)="$event.stopPropagation()">
-                <ng-container *ngTemplateOutlet="networkConnectionEditor"></ng-container>
-              </div>
-            </li>
-          </ul>
-          <p class="empty-state" *ngIf="networkStatusConnections.length === 0">
-            {{ lastChecked ? 'No NetworkManager connections found.' : 'Loading connections…' }}
-          </p>
-        </article>
-
-        <p class="error-message network-config-error" *ngIf="networkConfigError" role="alert">
-          Network connection settings are unavailable.
-        </p>
-        </div>
+                          {{ connection.interface_name || 'Any interface' }}
+                          @if (connection.monitor_name) {
+                            <small>
+                              Monitored: {{ connection.monitor_name }}
+                            </small>
+                          }
+                        </span>
+                      </span>
+                    </span>
+                    <span class="network-row-ip-labels">
+                      <small class="active-label" [class.available-label]="!connection.active">
+                        {{ connection.active ? 'Active' : 'Available' }}
+                      </small>
+                      @for (address of connection.ip_addresses; track address) {
+                        <small class="active-label network-ip-label"
+                          >
+                          {{ address }}
+                        </small>
+                      }
+                      @if (isNetworkConnectionReadOnly(connection)) {
+                        <small class="active-label available-label"
+                          >
+                          Read-only
+                        </small>
+                      }
+                    </span>
+                    @if (networkActivationConnectionUuid === connection.uuid && networkActivationMessage) {
+                      <small
+                        class="network-activation-message"
+                        [class.error]="networkActivationError"
+                        [attr.role]="networkActivationError ? 'alert' : 'status'">
+                        {{ networkActivationMessage }}
+                      </small>
+                    }
+                    @if (networkAdminAuthorized && !networkCreating
+                      && selectedNetworkConnection?.uuid === connection.uuid
+                      && !isNetworkConnectionReadOnly(connection)) {
+                      <div class="network-editor"
+                        (click)="$event.stopPropagation()">
+                        <ng-container *ngTemplateOutlet="networkConnectionEditor"></ng-container>
+                      </div>
+                    }
+                  </li>
+                }
+                @if (networkAdminAuthorized && networkCreating) {
+                  <li class="network-row selected"
+                    >
+                    <div class="network-editor" (click)="$event.stopPropagation()">
+                      <ng-container *ngTemplateOutlet="networkConnectionEditor"></ng-container>
+                    </div>
+                  </li>
+                }
+              </ul>
+              @if (networkStatusConnections.length === 0) {
+                <p class="empty-state">
+                  {{ lastChecked ? 'No NetworkManager connections found.' : 'Loading connections…' }}
+                </p>
+              }
+            </article>
+            @if (networkConfigError) {
+              <p class="error-message network-config-error" role="alert">
+                Network connection settings are unavailable.
+              </p>
+            }
+          </div>
+        }
       </div>
     </section>
   </main>
@@ -707,9 +847,9 @@
     <label class="theme-control">
       <span>Theme</span>
       <select [ngModel]="themePreference"
-              (ngModelChange)="setThemePreference($event)"
-              name="themePreference"
-              aria-label="Color theme">
+        (ngModelChange)="setThemePreference($event)"
+        name="themePreference"
+        aria-label="Color theme">
         <option value="system">Follow system</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
@@ -718,9 +858,9 @@
     <label class="refresh-control">
       <span>Refresh every</span>
       <select [ngModel]="refreshIntervalSeconds"
-              (ngModelChange)="setRefreshInterval($event)"
-              name="refreshInterval"
-              aria-label="Dashboard refresh interval">
+        (ngModelChange)="setRefreshInterval($event)"
+        name="refreshInterval"
+        aria-label="Dashboard refresh interval">
         <option [ngValue]="1">1 second</option>
         <option [ngValue]="5">5 seconds</option>
         <option [ngValue]="10">10 seconds</option>
