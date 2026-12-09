@@ -321,9 +321,10 @@ const PERIPHERAL_POWER_WIRING: Record<string, PeripheralPowerWiring> = {
 };
 
 @Component({
-  selector: 'app-peripheral-pinout-dialog',
-  templateUrl: './peripheral-pinout-dialog.component.html',
-  styleUrls: ['./peripheral-pinout-dialog.component.css']
+    selector: 'app-peripheral-pinout-dialog',
+    templateUrl: './peripheral-pinout-dialog.component.html',
+    styleUrls: ['./peripheral-pinout-dialog.component.css'],
+    standalone: false
 })
 export class PeripheralPinoutDialogComponent {
   @Input() deviceType = '';

@@ -68,9 +68,10 @@ interface SettingField {
 }
 
 @Component({
-  selector: 'app-configuration-panel',
-  templateUrl: './configuration-panel.component.html',
-  styleUrls: ['./configuration-panel.component.css']
+    selector: 'app-configuration-panel',
+    templateUrl: './configuration-panel.component.html',
+    styleUrls: ['./configuration-panel.component.css'],
+    standalone: false
 })
 export class ConfigurationPanelComponent implements OnChanges {
   @Output() readonly sessionExpired = new EventEmitter<void>();
