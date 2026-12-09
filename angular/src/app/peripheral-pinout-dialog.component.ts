@@ -50,7 +50,7 @@ interface PeripheralToSbcWire {
 export interface PeripheralPinoutChannel {
   pin: string;
   id: string;
-  settings: Record<string, string>;
+  settings: Record<string, string | number>;
 }
 
 export interface PeripheralPinoutHostPin {

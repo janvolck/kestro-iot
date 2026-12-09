@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AfterViewChecked, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { BehaviorSubject, forkJoin, Observable, of, Subject, timer } from 'rxjs';
 import { catchError, distinctUntilChanged, filter, finalize, map, switchMap, takeUntil } from 'rxjs/operators';
@@ -6,16 +6,31 @@ import {
   PeripheralPinoutChannel,
   PeripheralPinoutHostPin
 } from './peripheral-pinout-dialog.component';
+import { ConfigurationApiService } from './core/api/configuration-api.service';
+import { LogsApiService } from './core/api/logs-api.service';
+import { NetworkApiService } from './core/api/network-api.service';
+import { PeripheralsApiService } from './core/api/peripherals-api.service';
+import { StatusApiService } from './core/api/status-api.service';
+import {
+  ApplicationLogEntry,
+  GpioPin,
+  GpioStatus,
+  MonitoredNetworkInterface,
+  NetworkConnection,
+  NetworkConnectionStatus,
+  PeripheralDeviceDetail,
+  PeripheralDeviceSummary,
+  PeripheralDeviceView,
+  PeripheralDetailsSummary,
+  PeripheralLiveReading,
+  PeripheralModule,
+  PeripheralSummary,
+  Reading,
+  NetworkCreationType
+} from './core/models/api.models';
 
 type RefreshInterval = 1 | 5 | 10 | 15 | 20 | 25 | 30;
 type ThemePreference = 'system' | 'light' | 'dark';
-
-interface ApplicationStatus {
-  version: string;
-  status: string;
-  build_number?: number | null;
-  device_model?: string | null;
-}
 
 type PinoutProfileId =
   | 'raspberry-pi-26'
@@ -285,115 +300,12 @@ const PINOUT_PROFILES: PinoutProfile[] = [
   }
 ];
 
-interface PeripheralSummary {
-  gpio: string[];
-  sensors: string[];
-  displays: string[];
-  hardware_permission_errors?: string[];
-}
-
-interface PeripheralDeviceSummary {
-  id: string;
-  type: string;
-  settings: Record<string, string>;
-  pins?: PeripheralPinoutChannel[];
-}
-
-interface PeripheralLiveReading {
-  label: string;
-  value: string;
-}
-
-interface PeripheralDeviceView extends PeripheralDeviceSummary {
-  summaryDetails: PeripheralDeviceDetail[];
-  liveReadings: PeripheralLiveReading[];
-  resolvedText: string | null;
-  statusUnavailable: boolean;
-}
-
-interface PeripheralDetailsSummary {
-  gpio: PeripheralDeviceSummary[];
-  sensors: PeripheralDeviceSummary[];
-  displays: PeripheralDeviceSummary[];
-}
-
-interface PeripheralDeviceDetail {
-  label: string;
-  value: string;
-}
-
-interface GpioPin {
-  pin: string;
-  value: unknown;
-}
-
-interface GpioStatus {
-  inputs: GpioPin[];
-  outputs: GpioPin[];
-  pulses: GpioPin[];
-}
-
-interface PeripheralModule {
-  id: 'gpio' | 'sensors' | 'displays';
-  name: string;
-  description: string;
-  devices: string[];
-  deviceDetails: PeripheralDeviceView[];
-}
-
-interface Reading {
-  name: string;
-  value: string;
-}
-
-interface NetworkConnection {
-  path: string;
-  active: boolean;
-  id: string;
-  uuid: string;
-  type: string;
-  interface_name: string;
-  autoconnect: boolean;
-  ipv4_method: string;
-  ssid: string;
-  ipv4_address: string;
-  ipv4_prefix: string;
-  ipv4_gateway: string;
-  shared_dhcp_range_start: string;
-  shared_dhcp_range_end: string;
-}
-
-type NetworkCreationType = 'wifi' | 'ethernet';
 type NetworkIpv4Method = 'auto' | 'manual' | 'link-local' | 'disabled' | 'shared';
-
-interface NetworkConnectionStatus {
-  id: string;
-  uuid: string;
-  type: string;
-  interface_name: string;
-  active: boolean;
-  ip_addresses: string[];
-  monitor_name?: string | null;
-}
-
-interface MonitoredNetworkInterface {
-  id: string;
-  interface: string;
-  name: string;
-}
 
 interface PinStatus {
   name: string;
   kind: 'Input' | 'Output' | 'Pulse';
   value: string;
-}
-
-interface ApplicationLogEntry {
-  timestamp: string;
-  level: string;
-  category: string;
-  logger: string;
-  message: string;
 }
 
 @Component({
@@ -422,7 +334,9 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   showPinoutDialog = false;
   pinoutProfileId: PinoutProfileId | null = null;
   selectedPeripheralPinoutType: string | null = null;
-  selectedPeripheralPinoutDevice: PeripheralDeviceSummary | null = null;
+  selectedPeripheralPinoutDevice:
+    | Pick<PeripheralDeviceSummary, 'id' | 'settings' | 'pins'>
+    | null = null;
   peripheralError = false;
   peripheralDetailsError = false;
   hardwarePermissionErrors: string[] = [];
@@ -490,7 +404,13 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
   };
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(
+    private readonly statusApi: StatusApiService,
+    private readonly peripheralsApi: PeripheralsApiService,
+    private readonly configurationApi: ConfigurationApiService,
+    private readonly networkApi: NetworkApiService,
+    private readonly logsApi: LogsApiService
+  ) {}
 
   ngOnInit(): void {
     const storedTheme = window.localStorage.getItem('kestro-theme');
@@ -519,21 +439,15 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
         distinctUntilChanged(),
         switchMap((seconds) => timer(0, seconds * 1_000).pipe(
           switchMap(() => forkJoin({
-            application: this.http.get<ApplicationStatus>('/api/kestro/status').pipe(catchError(() => of(null))),
-            summary: this.http.get<PeripheralSummary>('/api/kestro/peripherals/summary').pipe(catchError(() => of(null))),
-            details: this.http.get<PeripheralDetailsSummary>(
-              '/api/kestro/configuration/peripherals/summary'
-            ).pipe(catchError(() => of(null))),
-            gpio: this.http.get<GpioStatus>('/api/kestro/peripherals/gpios').pipe(catchError(() => of(null))),
-            sensors: this.http.get<Record<string, unknown>>('/api/kestro/peripherals/sensors').pipe(catchError(() => of(null))),
-            displayStatus: this.http.get<Record<string, string | null>>(
-              '/api/kestro/peripherals/displays'
-            ).pipe(catchError(() => of(null))),
-            networkStatus: this.http.get<NetworkConnectionStatus[]>(
-              '/api/kestro/network/status'
-            ).pipe(catchError(() => of(null))),
+            application: this.statusApi.getApplicationStatus().pipe(catchError(() => of(null))),
+            summary: this.peripheralsApi.getSummary().pipe(catchError(() => of(null))),
+            details: this.configurationApi.getPeripheralDetailsSummary().pipe(catchError(() => of(null))),
+            gpio: this.peripheralsApi.getGpioStatus().pipe(catchError(() => of(null))),
+            sensors: this.peripheralsApi.getSensors().pipe(catchError(() => of(null))),
+            displayStatus: this.peripheralsApi.getDisplayStatus().pipe(catchError(() => of(null))),
+            networkStatus: this.networkApi.getStatus().pipe(catchError(() => of(null))),
             network: this.networkAdminAuthorized
-              ? this.http.get<NetworkConnection[]>('/api/kestro/network')
+              ? this.networkApi.getConnections()
                 .pipe(catchError((error: HttpErrorResponse) => {
                   if (error.status === 401) {
                     this.expireNetworkAdminSession();
@@ -697,10 +611,8 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     const toggledValue = previousValue === 'High' ? 'Low' : 'High';
     this.gpioActionError = '';
     this.gpioTogglePending = { ...this.gpioTogglePending, [pin.name]: true };
-    this.http.post<void>(
-      `/api/kestro/peripherals/gpios/${encodeURIComponent(pin.name)}/toggle`,
-      null
-    ).pipe(takeUntil(this.destroyed)).subscribe({
+    this.peripheralsApi.toggleGpio(pin.name)
+      .pipe(takeUntil(this.destroyed)).subscribe({
       next: () => {
         const currentPin = this.pinStatuses.find((status) => status.name === pin.name);
         if (currentPin?.value === previousValue) {
@@ -723,7 +635,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.clearingLogs = true;
     this.logsActionError = '';
     const generation = ++this.logRequestGeneration;
-    this.http.delete<void>('/api/kestro/peripherals/logs').subscribe({
+    this.logsApi.clearApplicationLogs().subscribe({
       next: () => {
         if (generation !== this.logRequestGeneration) {
           return;
@@ -761,7 +673,10 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.showPinoutDialog = true;
   }
 
-  openPeripheralPinout(type: string, device: PeripheralDeviceSummary | null = null): void {
+  openPeripheralPinout(
+    type: string,
+    device: Pick<PeripheralDeviceSummary, 'id' | 'settings' | 'pins'> | null = null
+  ): void {
     this.selectedPeripheralPinoutType = type;
     this.selectedPeripheralPinoutDevice = device;
   }
@@ -870,7 +785,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     generation: number;
   }> {
     const generation = this.logRequestGeneration;
-    return this.http.get<{ logs: ApplicationLogEntry[] }>('/api/kestro/peripherals/logs')
+    return this.logsApi.getApplicationLogs()
       .pipe(
         map((response) => ({ response, generation })),
         catchError((error: HttpErrorResponse) => {
@@ -892,7 +807,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   private refreshNetworkConnections(): void {
     this.refreshNetworkMonitors();
-    this.http.get<NetworkConnection[]>('/api/kestro/network')
+    this.networkApi.getConnections()
       .subscribe({
         next: (connections) => {
           if (this.networkAdminAuthorized) {
@@ -913,9 +828,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.networkMonitorLoading = true;
     this.networkMonitorError = false;
     this.networkMonitorMessage = '';
-    this.http.get<MonitoredNetworkInterface[]>(
-      '/api/kestro/configuration/network/interfaces'
-    ).pipe(finalize(() => this.networkMonitorLoading = false)).subscribe({
+    this.networkApi.getMonitoredInterfaces().pipe(finalize(() => this.networkMonitorLoading = false)).subscribe({
       next: (interfaces) => {
         if (!this.networkAdminAuthorized) {
           return;
@@ -984,7 +897,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private restoreNetworkAdminSession(): void {
-    this.http.get<void>('/api/kestro/network/session')
+    this.networkApi.getSession()
       .pipe(takeUntil(this.destroyed))
       .subscribe({
         next: () => {
@@ -1052,7 +965,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     this.applicationRestarting = true;
     this.applicationRestartMessage = '';
-    this.http.post<{ status: string }>('/api/kestro/restart', {}).subscribe({
+    this.statusApi.restart().subscribe({
       next: () => {
         this.applicationState = 'offline';
         this.applicationRestartMessage = 'Restarting application';
@@ -1137,7 +1050,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     return (device.pins ?? []).map((configuredPin) => {
       const livePin = livePins.find((pin) => pin.pin === configuredPin.id);
       const mode = configuredPin.settings['mode'];
-      const kind = livePin?.kind ?? (mode ? this.capitalize(mode) : 'I/O');
+      const kind = livePin?.kind ?? (mode ? this.capitalize(String(mode)) : 'I/O');
       return {
         label: `${configuredPin.id} · ${kind}`,
         value: livePin
@@ -1242,13 +1155,13 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
           ? 'Address'
           : 'I²C address'
         : labels[name] ?? `${name.toUpperCase()} pin`;
-      details.push({ label, value });
+      details.push({ label, value: String(value) });
     }
 
     if (device.type === 'ssd1306' || device.type === 'hd44780') {
       details.push({
         label: 'Text template',
-        value: settings['text_format'] || 'Not configured'
+        value: String(settings['text_format'] || 'Not configured')
       });
     }
     return details;
@@ -1422,14 +1335,11 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
 
     this.saveNetworkMonitorRequest(
-      this.http.post<MonitoredNetworkInterface[]>(
-        '/api/kestro/configuration/network/interfaces',
-        {
-          interface: connection.interface_name,
-          name: connection.interface_name,
-          type: connection.type
-        }
-      ),
+      this.networkApi.addMonitoredInterface({
+        interface: connection.interface_name,
+        name: connection.interface_name,
+        type: connection.type
+      }),
       'Network interface added to monitoring'
     );
   }
@@ -1448,19 +1358,14 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     monitor.name = name;
     this.saveNetworkMonitorRequest(
-      this.http.put<MonitoredNetworkInterface[]>(
-        `/api/kestro/configuration/network/interfaces/${encodeURIComponent(monitor.id)}`,
-        { name }
-      ),
+      this.networkApi.renameMonitoredInterface(monitor.id, name),
       'Monitor name saved'
     );
   }
 
   removeMonitoredNetworkInterface(monitor: MonitoredNetworkInterface): void {
     this.saveNetworkMonitorRequest(
-      this.http.delete<MonitoredNetworkInterface[]>(
-        `/api/kestro/configuration/network/interfaces/${encodeURIComponent(monitor.id)}`
-      ),
+      this.networkApi.removeMonitoredInterface(monitor.id),
       'Network interface removed from monitoring'
     );
   }
@@ -1474,10 +1379,8 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.networkActivationConnectionUuid = connection.uuid;
     this.networkActivationMessage = '';
     this.networkActivationError = false;
-    this.http.post<{ active: boolean }>(
-      `/api/kestro/network/${encodeURIComponent(connection.uuid)}/activate`,
-      {}
-    ).pipe(finalize(() => this.networkActivatingUuid = null)).subscribe({
+    this.networkApi.activateConnection(connection.uuid)
+      .pipe(finalize(() => this.networkActivatingUuid = null)).subscribe({
       next: () => {
         this.networkActivationMessage = 'Activation requested';
       },
@@ -1496,11 +1399,8 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     this.networkAdminError = '';
     this.networkAdminLoggingIn = true;
-    this.http.post(
-      '/api/kestro/network/auth',
-      {},
-      { headers: this.sudoLoginHeaders() }
-    ).subscribe({
+    this.networkApi.login(this.networkAdminUsername, this.networkAdminPassword)
+      .subscribe({
       next: () => {
         this.networkAdminLoggingIn = false;
         this.networkAdminAuthorized = true;
@@ -1519,7 +1419,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
 
   logoutNetworkAdmin(): void {
     this.showUserMenu = false;
-    this.http.post('/api/kestro/network/logout', {})
+    this.networkApi.logout()
       .subscribe({
         next: () => this.clearNetworkAdminState(''),
         error: () => this.clearNetworkAdminState(
@@ -1546,7 +1446,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     this.networkDeleting = true;
     this.networkDeleteMessage = '';
-    this.http.delete(`/api/kestro/network/${encodeURIComponent(connection.uuid)}`)
+    this.networkApi.deleteConnection(connection.uuid)
       .pipe(finalize(() => this.networkDeleting = false))
       .subscribe({
         next: () => {
@@ -1585,7 +1485,7 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
     this.networkSaving = true;
     this.networkSaveMessage = '';
     const request = creating
-      ? this.http.post<NetworkConnection>('/api/kestro/network', {
+      ? this.networkApi.createConnection({
         type: connectionType,
         id: connection.id,
         interface_name: connection.interface_name,
@@ -1599,23 +1499,20 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
         shared_dhcp_range_start: connection.shared_dhcp_range_start,
         shared_dhcp_range_end: connection.shared_dhcp_range_end
       })
-      : this.http.put<NetworkConnection>(
-        `/api/kestro/network/${encodeURIComponent(connection.uuid)}`,
-        {
-          id: connection.id,
-          interface_name: connection.interface_name,
-          autoconnect: connection.autoconnect,
-          ipv4_method: connection.ipv4_method,
-          ipv4_address: connection.ipv4_address,
-          ipv4_prefix: connection.ipv4_prefix,
-          ipv4_gateway: connection.ipv4_gateway,
-          shared_dhcp_range_start: connection.shared_dhcp_range_start,
-          shared_dhcp_range_end: connection.shared_dhcp_range_end,
-          ...(connection.type === '802-11-wireless'
-            ? { ssid: connection.ssid, password: this.networkNewPassword }
-            : {})
-        }
-      );
+      : this.networkApi.updateConnection(connection.uuid, {
+        id: connection.id,
+        interface_name: connection.interface_name,
+        autoconnect: connection.autoconnect,
+        ipv4_method: connection.ipv4_method,
+        ipv4_address: connection.ipv4_address,
+        ipv4_prefix: connection.ipv4_prefix,
+        ipv4_gateway: connection.ipv4_gateway,
+        shared_dhcp_range_start: connection.shared_dhcp_range_start,
+        shared_dhcp_range_end: connection.shared_dhcp_range_end,
+        ...(connection.type === '802-11-wireless'
+          ? { ssid: connection.ssid, password: this.networkNewPassword }
+          : {})
+      });
     request.pipe(finalize(() => this.networkSaving = false)).subscribe({
       next: (updated) => {
         if (creating) {
@@ -1670,17 +1567,6 @@ export class AppComponent implements OnInit, OnDestroy, AfterViewChecked {
       kind,
       value: this.formatGpioValue(pin.value, kind)
     };
-  }
-
-  private sudoLoginHeaders(): HttpHeaders {
-    const encodedCredentials = new TextEncoder()
-      .encode(`${this.networkAdminUsername}:${this.networkAdminPassword}`);
-    const binaryCredentials = Array.from(
-      encodedCredentials,
-      (byte) => String.fromCharCode(byte)
-    ).join('');
-    const credentials = btoa(binaryCredentials);
-    return new HttpHeaders({ Authorization: `Basic ${credentials}` });
   }
 
   private networkRequestError(error: HttpErrorResponse): string {

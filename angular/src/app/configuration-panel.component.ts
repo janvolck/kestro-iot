@@ -15,7 +15,7 @@ type SettingControl = 'text' | 'number' | 'select';
 interface GpioPinConfiguration {
   pin: string;
   id: string;
-  settings: Record<string, string>;
+  settings: Record<string, string | number>;
 }
 
 interface PeripheralDeviceConfiguration {
@@ -34,7 +34,7 @@ interface PeripheralLiveReading {
 interface PeripheralDeviceSummary {
   id: string;
   type: string;
-  settings: Record<string, string>;
+  settings: Record<string, string | number>;
   pins?: GpioPinConfiguration[];
   summaryDetails?: { label: string; value: string }[];
   liveReadings?: PeripheralLiveReading[];
