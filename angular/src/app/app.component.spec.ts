@@ -1,22 +1,24 @@
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AppComponent } from './app.component';
 import { ConfigurationPanelComponent } from './configuration-panel.component';
 import { PeripheralPinoutDialogComponent } from './peripheral-pinout-dialog.component';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 describe('AppComponent', () => {
   let httpMock: HttpTestingController;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [FormsModule, HttpClientTestingModule],
-      declarations: [
+    declarations: [
         AppComponent,
         ConfigurationPanelComponent,
         PeripheralPinoutDialogComponent
-      ],
-    }).compileComponents();
+    ],
+    imports: [FormsModule],
+    providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+}).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
   });
