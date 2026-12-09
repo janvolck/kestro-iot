@@ -12,9 +12,27 @@ user-invocable: true
 |---|---|---|
 | Dev venv (usable) | `kestro/` | `kestro/bin/python`, Python 3.14, has Flask + pytest |
 | Target venv | `venv/` | Python 3.12, built for the Raspberry Pi target; broken on dev host |
-| Angular | `angular/` | Node 22 via nvm, Angular CLI local to `angular/node_modules` |
+| Angular | `angular/` | Node 26 via nvm (`nvm use 26.0.0`), Angular CLI local to `angular/node_modules` |
 
 The repo may be mounted noexec: `02_build.sh` invokes `ng` through `node .../ng.js` directly — keep that pattern if the build script changes.
+
+## Angular architecture (v20, zoneless)
+
+- Standalone components only; no NgModule. Bootstrap in `src/main.ts` via
+  `bootstrapApplication` with `provideZonelessChangeDetection()` and
+  `provideHttpClient(withInterceptorsFromDi())`.
+- Zone.js is NOT in the production bundle (kept only as a karma polyfill for
+  `fakeAsync`/`tick` in specs). Do not re-add it to build polyfills.
+- `src/app/core/` — services (signal-based): `theme`, `dashboard-refresh`
+  (single shared polling interval), `auth-session`, `system-status`,
+  `pinout-dialog`; `src/app/core/api/` — one API service per backend area.
+- `src/app/features/<name>/` — one component per dashboard section:
+  `topbar`, `login-dialog`, `host-pinout-dialog`, `overview`,
+  `logs-section`, `peripherals-section`, `network-section`,
+  `dashboard-footer`. `app.component` is a thin shell. Each section owns
+  its own polling/gating logic; add new sections as features here.
+- All components: standalone, `OnPush`, signal state.
+- Tests (38): `cd angular && CHROME_BIN=~/.cache/kestro-chrome/chrome-headless-shell-linux64/chrome-headless-shell npx ng test --watch=false --browsers=ChromeHeadless` (Node 26 via nvm first).
 
 ## Test
 
