@@ -1,19 +1,22 @@
+host:192.168.100.74
+port:8080
+
 
 ### GET GPIO statuses
 GET http://{{host}}:{{port}}/api/kestro/peripherals/gpios
 
 ### GET GPIO status
-GET http://{{host}}:{{port}}/api/kestro/peripherals/gpios/odroidc4.io.button1
+GET http://{{host}}:{{port}}/api/kestro/peripherals/gpios/relais.validator.1
 
 ### Set GPIO on
-POST http://{{host}}:{{port}}/api/kestro/peripherals/gpios/odroidc4.io.led1/on
+POST http://{{host}}:{{port}}/api/kestro/peripherals/gpios/relais.validator.1/on
 
 ### Set GPIO off
-POST http://{{host}}:{{port}}/api/kestro/peripherals/gpios/odroidc4.io.led1/off
+POST http://{{host}}:{{port}}/api/kestro/peripherals/gpios/relais.validator.1/off
 
 
 ### Toggle GPIO
-POST http://{{host}}:{{port}}/api/kestro/peripherals/gpios/odroidc4.io.led1/toggle
+POST http://{{host}}:{{port}}/api/kestro/peripherals/gpios/relais.validator.1/toggle
 
 
 

@@ -1,0 +1,62 @@
+---
+name: kestro-dev
+description: Kestro IoT build, test, deploy and remote-install workflow — venv locations, script pipeline, Angular build, target deployment over SSH, and known dev-host quirks. Load before building, testing, deploying, or provisioning the device.
+user-invocable: true
+---
+
+# Kestro IoT Development Workflow
+
+## Environments
+
+| Environment | Location | Notes |
+|---|---|---|
+| Dev venv (usable) | `kestro/` | `kestro/bin/python`, Python 3.14, has Flask + pytest |
+| Target venv | `venv/` | Python 3.12, built for the Raspberry Pi target; broken on dev host |
+| Angular | `angular/` | Node 22 via nvm, Angular CLI local to `angular/node_modules` |
+
+The repo may be mounted noexec: `02_build.sh` invokes `ng` through `node .../ng.js` directly — keep that pattern if the build script changes.
+
+## Test
+
+```bash
+cd <repo> && PYTHONPATH=python kestro/bin/python -m pytest tests/ -q
+```
+
+- Web/controller tests need no hardware libs. Installing light deps is fine (flask, flask-cors, flask-restful, flask-sqlalchemy, flask-jsonpify, configupdater, colorama, ifaddr, paho-mqtt, chevron, sdbus-networkmanager, smbus2, sysv_ipc, waitress, zeroconf, paramiko).
+- Skip installing Adafruit/gpiod libs on the dev host.
+
+## Build (frontend + package)
+
+`02_build.sh` does, in order:
+1. `npm ci` restore if `node_modules` is missing or built for another platform.
+2. Copies themed logo assets from `logo/` into `angular/src/assets/logo/`.
+3. Angular production build (`angular/dist/angular/`).
+4. Increments `build/build-number.txt`, writes it into the dist.
+5. Copies `index.html` to `python/kestro_iot/webapp/templates/` and JS/CSS assets to `python/kestro_iot/webapp/static/`.
+
+Always run `02_build.sh` before deploying; `14_update_target.sh` runs it automatically.
+
+## Deploy / remote install
+
+`14_update_target.sh <target>` (ssh host alias):
+1. Builds frontend.
+2. Builds a wheel with `pip wheel --no-deps` (no version-pinning dance — wheel name is validated).
+3. scp's the wheel + `11_setup_target.sh` + `12_install_systemd_unit.sh` + `udev/kestro.rules` to a temp dir on the target.
+4. Runs `11_setup_target.sh` remotely; cleanup trap removes temp files.
+
+No arguments = local self-update mode (used when running on the device itself).
+
+Deployment hardening ideas (not yet implemented): post-deploy health check via an unauthenticated endpoint, keep previous wheel for rollback, embed version/build number in the wheel filename.
+
+## Run / debug
+
+- `32_run.sh` — run locally (`python -m kestro_iot` from `python/`).
+- `30_debug.sh` — debugpy listener on :5678.
+- `31_debug_attach.sh` — debugpy with `--wait-for-client`, uses `/etc/kestro/kestro.ini` config.
+
+## REST surface
+
+- Base: `http://<host>:8080/api/kestro/...`
+- GPIO `on`/`off`/`toggle` are public by design (no `require_service_user_session()`).
+- Admin endpoints (display properties, logs GET/DELETE, logs/raw, network changes) require service-user session auth (basic auth + sudo validation, see `admin_auth.py`).
+- Manual smoke tests: `rest/peripherals.rest` (VS Code REST Client).

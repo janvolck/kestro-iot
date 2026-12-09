@@ -34,10 +34,6 @@ def gpio_pin_status(pin_id: str) -> Response:
 
 @api.route("/gpios/<string:pin_id>/on", methods=["POST"])
 def on(pin_id: str) -> Response:
-    auth_error = require_service_user_session()
-    if auth_error is not None:
-        return auth_error
-
     service = _get_peripheral_service()
     service.gpio().enable(pin_id)
     return Response(status=204)
@@ -45,10 +41,6 @@ def on(pin_id: str) -> Response:
 
 @api.route("/gpios/<string:pin_id>/off", methods=["POST"])
 def off(pin_id: str) -> Response:
-    auth_error = require_service_user_session()
-    if auth_error is not None:
-        return auth_error
-
     service = _get_peripheral_service()
     service.gpio().disable(pin_id)
     return Response(status=204)

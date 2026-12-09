@@ -24,6 +24,28 @@ class GpioToggleEndpointTests(unittest.TestCase):
         self.assertEqual(response.status_code, 204)
         service.gpio.return_value.toggle.assert_called_once_with("relay")
 
+    def test_user_can_enable_configured_output_without_admin_session(self) -> None:
+        service = Mock()
+
+        with patch.object(peripherals_controller, "peripheral_service", service):
+            response = self.client.post(
+                "/api/kestro/peripherals/gpios/relay/on"
+            )
+
+        self.assertEqual(response.status_code, 204)
+        service.gpio.return_value.enable.assert_called_once_with("relay")
+
+    def test_user_can_disable_configured_output_without_admin_session(self) -> None:
+        service = Mock()
+
+        with patch.object(peripherals_controller, "peripheral_service", service):
+            response = self.client.post(
+                "/api/kestro/peripherals/gpios/relay/off"
+            )
+
+        self.assertEqual(response.status_code, 204)
+        service.gpio.return_value.disable.assert_called_once_with("relay")
+
     def test_user_cannot_toggle_non_output_gpio(self) -> None:
         service = Mock()
         service.gpio.return_value.has_output.return_value = False
