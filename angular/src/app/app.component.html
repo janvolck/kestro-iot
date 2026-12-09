@@ -485,7 +485,7 @@
 
     <app-configuration-panel [modules]="peripheralModules"
       [adminAuthorized]="networkAdminAuthorized"
-      (pinoutRequested)="openPeripheralPinout($event)"
+      (pinoutRequested)="openPeripheralPinout($event.type, $event.device)"
       (sessionExpired)="onConfigurationSessionExpired()">
     </app-configuration-panel>
 

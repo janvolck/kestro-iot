@@ -20,7 +20,7 @@ describe('ConfigurationPanelComponent', () => {
 
   it('loads structured peripheral settings and saves them for an explicit restart', () => {
     const fixture = TestBed.createComponent(ConfigurationPanelComponent);
-    fixture.componentInstance.adminAuthorized = true;
+    fixture.componentRef.setInput('adminAuthorized', true);
     fixture.detectChanges();
 
     httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
@@ -63,12 +63,12 @@ describe('ConfigurationPanelComponent', () => {
       '.supported-driver-pinout'
     ) as NodeListOf<HTMLButtonElement>;
     expect(pinoutButtons.length).toBe(7);
-    const requestedPinouts: string[] = [];
-    fixture.componentInstance.pinoutRequested.subscribe((type) => requestedPinouts.push(type));
+    const requestedPinouts: { type: string; device: unknown }[] = [];
+    fixture.componentInstance.pinoutRequested.subscribe((event) => requestedPinouts.push(event));
     const hcSr04Pinout = Array.from(pinoutButtons)
       .find((button) => button.textContent?.includes('HC-SR04'));
     hcSr04Pinout?.click();
-    expect(requestedPinouts).toEqual(['hc-sr04']);
+    expect(requestedPinouts).toEqual([{ type: 'hc-sr04', device: null }]);
 
     const gpioToggle = fixture.nativeElement.querySelector(
       '.configuration-category-toggle[aria-controls="configuration-category-gpio"]'
@@ -125,7 +125,7 @@ describe('ConfigurationPanelComponent', () => {
 
   it('shows available display property names and their current values', () => {
     const fixture = TestBed.createComponent(ConfigurationPanelComponent);
-    fixture.componentInstance.adminAuthorized = true;
+    fixture.componentRef.setInput('adminAuthorized', true);
     fixture.detectChanges();
     httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
       gpio: [],
@@ -166,7 +166,7 @@ describe('ConfigurationPanelComponent', () => {
 
   it('offers only unused hardware pins supported by each GPIO device type', () => {
     const fixture = TestBed.createComponent(ConfigurationPanelComponent);
-    fixture.componentInstance.adminAuthorized = true;
+    fixture.componentRef.setInput('adminAuthorized', true);
     fixture.detectChanges();
     httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
       gpio: [{
@@ -199,7 +199,7 @@ describe('ConfigurationPanelComponent', () => {
       '.configuration-category:first-of-type .configuration-device'
     ) as HTMLElement;
     const boardPinSelects = boardEditor.querySelectorAll(
-      '.gpio-channel select'
+      '.gpio-channel label:first-of-type select'
     ) as NodeListOf<HTMLSelectElement>;
     expect(boardPinSelects.length).toBe(2);
     expect(boardPinSelects[0].querySelector('option[value="d1"]')).not.toBeNull();
@@ -224,7 +224,7 @@ describe('ConfigurationPanelComponent', () => {
 
   it('shows the input pull setting only for input-capable GPIO modes', () => {
     const fixture = TestBed.createComponent(ConfigurationPanelComponent);
-    fixture.componentInstance.adminAuthorized = true;
+    fixture.componentRef.setInput('adminAuthorized', true);
     fixture.detectChanges();
     httpMock.expectOne('/api/kestro/configuration/peripherals').flush({
       gpio: [{

@@ -75,7 +75,10 @@ interface SettingField {
 })
 export class ConfigurationPanelComponent implements OnChanges {
   @Output() readonly sessionExpired = new EventEmitter<void>();
-  @Output() readonly pinoutRequested = new EventEmitter<string>();
+  @Output() readonly pinoutRequested = new EventEmitter<{
+    type: string;
+    device: PeripheralDeviceRow | null;
+  }>();
 
   @Input() modules: PeripheralModuleSummary[] = [];
   @Input() adminAuthorized = false;
@@ -284,8 +287,8 @@ export class ConfigurationPanelComponent implements OnChanges {
     this.expandedCategories[categoryId] = !this.expandedCategories[categoryId];
   }
 
-  requestPinout(type: string): void {
-    this.pinoutRequested.emit(type);
+  requestPinout(type: string, device: PeripheralDeviceRow | null = null): void {
+    this.pinoutRequested.emit({ type, device });
   }
 
   toggleDisplayProperties(device: PeripheralDeviceConfiguration): void {

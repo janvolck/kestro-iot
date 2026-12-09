@@ -111,7 +111,7 @@
                       <button type="button"
                         class="device-driver pinout-link"
                         [attr.aria-label]="'Show pinout for ' + device.type"
-                        (click)="requestPinout(device.type); $event.stopPropagation()">
+                        (click)="requestPinout(device.type, device); $event.stopPropagation()">
                         Pinout
                       </button>
                     }

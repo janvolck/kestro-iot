@@ -218,6 +218,8 @@ describe('AppComponent', () => {
       .flush(null, { status: 401, statusText: 'Unauthorized' });
 
     const component = fixture.componentInstance;
+    component.showLogs = true;
+    component.networkAdminAuthorized = true;
     component.applicationLogs = [{
       timestamp: '2026-12-06T15:00:00+01:00',
       level: 'INFO',
@@ -225,6 +227,9 @@ describe('AppComponent', () => {
       logger: 'kestro_iot.webapp',
       message: 'request completed'
     }];
+    fixture.detectChanges();
+    httpMock.expectOne('/api/kestro/configuration/peripherals')
+      .flush({ gpio: [], sensors: [], displays: [] });
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -383,11 +388,6 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('.device-status-label')?.textContent).toContain('Active');
     expect(compiled.textContent).toContain('room.temperature');
     expect(compiled.textContent).toContain('21.5');
-    expect(compiled.textContent).toContain('relay · Output: Low');
-    expect(compiled.textContent).toContain('Temperature: 21.5 °C');
-    expect(compiled.textContent).toContain('Humidity: 50%');
-    expect(compiled.textContent).toContain('Voltage: 5 V');
-    expect(compiled.textContent).toContain('Current: 0.2 A');
     expect(compiled.textContent).toContain('ssd1306');
     const gpioRow = peripheralTables[0].querySelector<HTMLButtonElement>(
       '.peripheral-row-toggle'
@@ -395,7 +395,20 @@ describe('AppComponent', () => {
     gpioRow?.click();
     fixture.detectChanges();
     expect(compiled.textContent).toContain('button · Input: High');
+    expect(compiled.textContent).toContain('relay · Output: Low');
     expect(compiled.textContent).toContain('GPIO17 → button');
+
+    const sensorRows = Array.from(
+      peripheralTables[1].querySelectorAll<HTMLButtonElement>('.peripheral-row-toggle')
+    );
+    sensorRows[0]?.click();
+    fixture.detectChanges();
+    expect(compiled.textContent).toContain('Temperature: 21.5 °C');
+    expect(compiled.textContent).toContain('Humidity: 50%');
+    sensorRows[1]?.click();
+    fixture.detectChanges();
+    expect(compiled.textContent).toContain('Voltage: 5 V');
+    expect(compiled.textContent).toContain('Current: 0.2 A');
 
     const displayRow = peripheralTables[2].querySelector<HTMLButtonElement>(
       '.peripheral-row-toggle'
@@ -457,7 +470,7 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('.peripheral-pinout-dialog')?.textContent)
       .toContain('I²C connection');
     expect(compiled.querySelector('.peripheral-pinout-dialog')?.textContent)
-      .toContain('Configured');
+      .toContain('Configured I²C address: 0x3C');
     compiled.querySelector<HTMLButtonElement>(
       '.peripheral-pinout-dialog [aria-label="Close peripheral pinout"]'
     )?.click();
