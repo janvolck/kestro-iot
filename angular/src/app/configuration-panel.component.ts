@@ -7,7 +7,8 @@ import {
   Input,
   OnChanges,
   Output,
-  SimpleChanges
+  SimpleChanges,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 
@@ -74,6 +75,7 @@ interface SettingField {
     standalone: true,
     imports: [FormsModule, LowerCasePipe],
     templateUrl: './configuration-panel.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./configuration-panel.component.css']
 })
 export class ConfigurationPanelComponent implements OnChanges {

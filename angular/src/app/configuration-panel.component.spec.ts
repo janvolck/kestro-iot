@@ -2,7 +2,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ConfigurationPanelComponent } from './configuration-panel.component';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 describe('ConfigurationPanelComponent', () => {
   let httpMock: HttpTestingController;
@@ -10,7 +10,7 @@ describe('ConfigurationPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
     imports: [ConfigurationPanelComponent],
-    providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+    providers: [provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
 }).compileComponents();
     httpMock = TestBed.inject(HttpTestingController);
   });

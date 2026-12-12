@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import { provideHttpClient, withInterceptorsFromDi, withXhr } from '@angular/common/http';
 
 import { NetworkSectionComponent } from './features/network/network-section.component';
 import { AuthSessionService } from './core/auth-session.service';
@@ -13,7 +13,7 @@ describe('NetworkSectionComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [NetworkSectionComponent],
-      providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+      providers: [provideHttpClient(withXhr(), withInterceptorsFromDi()), provideHttpClientTesting()]
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);

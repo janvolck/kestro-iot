@@ -1,5 +1,5 @@
 import { NgClass } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 
 interface PeripheralPinoutSignal {
   physicalPin: string;
@@ -326,6 +326,7 @@ const PERIPHERAL_POWER_WIRING: Record<string, PeripheralPowerWiring> = {
     standalone: true,
     imports: [NgClass],
     templateUrl: './peripheral-pinout-dialog.component.html',
+    changeDetection: ChangeDetectionStrategy.Eager,
     styleUrls: ['./peripheral-pinout-dialog.component.css']
 })
 export class PeripheralPinoutDialogComponent {

@@ -1,6 +1,6 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { HostPinoutDialogComponent } from './features/host-pinout-dialog/host-pinout-dialog.component';
@@ -11,7 +11,7 @@ describe('HostPinoutDialogComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HostPinoutDialogComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()]
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()]
     }).compileComponents();
   });
 

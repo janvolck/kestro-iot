@@ -120,7 +120,7 @@
           }
           <label>
             Connection name
-            <input type="text" [ngModel]="selectedNetworkConnection()?.id"
+            <input type="text" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.id)"
               (ngModelChange)="patchSelected('id', $event)" name="networkId"
               placeholder="Defaults to the SSID or Wired connection">
           </label>
@@ -135,7 +135,7 @@
           @if (!networkCreating() && selectedNetworkConnection()?.type === '802-11-wireless') {
             <label>
               Wi-Fi network name (SSID)
-              <input type="text" [ngModel]="selectedNetworkConnection()?.ssid"
+              <input type="text" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.ssid)"
                 (ngModelChange)="patchSelected('ssid', $event)" name="networkSsid"
                 maxlength="32" autocomplete="off" required>
             </label>
@@ -161,13 +161,13 @@
           }
           <label>
             Interface name
-            <input type="text" [ngModel]="selectedNetworkConnection()?.interface_name"
+            <input type="text" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.interface_name)"
               (ngModelChange)="patchSelected('interface_name', $event)"
               name="networkInterface" placeholder="Use any interface">
           </label>
           <label>
             IPv4 method
-            <select [ngModel]="selectedNetworkConnection()?.ipv4_method" name="networkIpv4Method"
+            <select [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.ipv4_method)" name="networkIpv4Method"
               (ngModelChange)="setNetworkIpv4Method($event)">
               <option value="auto">Automatic (DHCP)</option>
               <option value="manual">Manual</option>
@@ -180,7 +180,7 @@
             || selectedNetworkConnection()?.ipv4_method === 'shared') {
             <label>
               IPv4 address
-              <input type="text" [ngModel]="selectedNetworkConnection()?.ipv4_address"
+              <input type="text" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.ipv4_address)"
                 (ngModelChange)="patchSelected('ipv4_address', $event)"
                 name="networkIpv4Address"
                 placeholder="192.168.1.50" autocomplete="off"
@@ -188,7 +188,7 @@
             </label>
             <label>
               Subnet / CIDR
-              <input type="text" [ngModel]="selectedNetworkConnection()?.ipv4_prefix"
+              <input type="text" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.ipv4_prefix)"
                 (ngModelChange)="patchSelected('ipv4_prefix', $event)"
                 name="networkIpv4Prefix"
                 placeholder="24 or 255.255.255.0" autocomplete="off"
@@ -196,7 +196,7 @@
             </label>
             <label>
               Gateway
-              <input type="text" [ngModel]="selectedNetworkConnection()?.ipv4_gateway"
+              <input type="text" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.ipv4_gateway)"
                 (ngModelChange)="patchSelected('ipv4_gateway', $event)"
                 name="networkIpv4Gateway"
                 placeholder="192.168.1.1" autocomplete="off">
@@ -205,13 +205,13 @@
           @if (selectedNetworkConnection()?.ipv4_method === 'shared') {
             <label>
               DHCP range start
-              <input type="text" [ngModel]="selectedNetworkConnection()?.shared_dhcp_range_start"
+              <input type="text" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.shared_dhcp_range_start)"
                 (ngModelChange)="patchSelected('shared_dhcp_range_start', $event)"
                 name="sharedDhcpRangeStart" placeholder="192.168.1.100" autocomplete="off">
             </label>
             <label>
               DHCP range end
-              <input type="text" [ngModel]="selectedNetworkConnection()?.shared_dhcp_range_end"
+              <input type="text" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.shared_dhcp_range_end)"
                 (ngModelChange)="patchSelected('shared_dhcp_range_end', $event)"
                 name="sharedDhcpRangeEnd" placeholder="192.168.1.200" autocomplete="off">
             </label>
@@ -226,7 +226,7 @@
             </p>
           }
           <label class="checkbox-row">
-            <input type="checkbox" [ngModel]="selectedNetworkConnection()?.autoconnect"
+            <input type="checkbox" [ngModel]="$safeNavigationMigration(selectedNetworkConnection()?.autoconnect)"
               (ngModelChange)="patchSelected('autoconnect', $event)" name="networkAutoconnect">
             Connect automatically
           </label>
