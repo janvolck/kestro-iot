@@ -66,9 +66,10 @@
 .display-property-list-heading h4 { margin: 0; color: var(--text-secondary); font-size: 10px; }
 .display-property-list .empty-state { margin: 5px 0; }
 .display-property-error { margin: 5px 0; color: var(--danger); font-size: 10px; }
-.display-property-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr); gap: 10px; padding: 5px 0; border-top: 1px solid var(--divider); font-size: 10px; }
+.display-property-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 5px 0; border-top: 1px solid var(--divider); font-size: 10px; }
 .display-property-row code { overflow-wrap: anywhere; }
 .display-property-row span { color: var(--text-primary); overflow-wrap: anywhere; }
+.display-property-row .add-property-button { padding: 2px 8px; font-size: 10px; }
 .gpio-channels { margin-top: 16px; padding-top: 13px; border-top: 1px solid var(--divider); }
 .gpio-channel-heading h4 { font-size: 12px; }
 .gpio-channel { display: grid; grid-template-columns: repeat(4, minmax(100px, 1fr)); align-items: end; gap: 10px; margin-top: 11px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
@@ -97,5 +98,5 @@
   .configuration-device { padding: 11px; }
   .configuration-device-heading, .configuration-fields, .gpio-channel { grid-template-columns: 1fr; }
   .gpio-channel .remove-button { grid-column: 1; justify-self: start; }
-  .display-property-row { grid-template-columns: 1fr; gap: 3px; }
+  .display-property-row { grid-template-columns: 1fr auto; gap: 3px; }
 }

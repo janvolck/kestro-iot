@@ -296,6 +296,15 @@ export class ConfigurationPanelComponent implements OnChanges {
     this.pinoutRequested.emit({ type, device });
   }
 
+  appendDisplayProperty(device: PeripheralDeviceConfiguration, propertyName: string): void {
+    const current = String(device.settings['text_format'] ?? '');
+    const placeholder = `{{ ${propertyName} }}`;
+    // text_format stores newlines as literal backslash-n sequences (see kestro.ini)
+    const separator = current ? '\\n' : '';
+    device.settings['text_format'] = current + separator + placeholder;
+    this.message = '';
+  }
+
   toggleDisplayProperties(device: PeripheralDeviceConfiguration): void {
     if (this.displayPropertiesVisibleFor === device) {
       this.displayPropertiesVisibleFor = null;

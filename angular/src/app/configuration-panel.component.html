@@ -276,6 +276,10 @@
                                     <div class="display-property-row">
                                       <code>{{ property.name }}</code>
                                       <span>{{ property.value }}</span>
+                                      <button type="button" class="secondary-button add-property-button"
+                                        (click)="appendDisplayProperty(device, property.name)"
+                                        [attr.aria-label]="'Append {{ ' + property.name + ' }} to the display text format'"
+                                        title="Append to display text format">[add]</button>
                                     </div>
                                   }
                                 </div>
