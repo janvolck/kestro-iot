@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
@@ -31,6 +31,7 @@ interface PinStatus {
   standalone: true,
   imports: [ConfigurationPanelComponent],
   templateUrl: './peripherals-section.component.html',
+  styleUrl: './peripherals-section.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class PeripheralsSectionComponent {
@@ -51,6 +52,10 @@ export class PeripheralsSectionComponent {
   readonly gpioTogglePending = signal<Record<string, boolean>>({});
   readonly sensorError = signal(false);
   readonly peripheralDetailsError = signal(false);
+  readonly displayError = signal(false);
+  readonly displayDevices = computed<PeripheralDeviceView[]>(
+    () => this.peripheralModules().find((module) => module.id === 'displays')?.deviceDetails ?? []
+  );
   readonly peripheralModules = signal<PeripheralModule[]>([
     { id: 'gpio', name: 'GPIO', description: 'Digital inputs, outputs, and pulse counters', devices: [], deviceDetails: [] },
     { id: 'sensors', name: 'Sensors', description: 'Configured sensor devices', devices: [], deviceDetails: [] },
@@ -98,6 +103,7 @@ export class PeripheralsSectionComponent {
           : []);
 
         this.sensorError.set(sensors === null);
+        this.displayError.set(displayStatus === null);
         this.readings.set(sensors
           ? Object.entries(sensors).map(([name, value]) => ({
               name,

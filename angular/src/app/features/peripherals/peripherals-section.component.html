@@ -42,6 +42,38 @@
   <article class="detail-card">
     <div class="section-heading compact">
       <div>
+        <p class="eyebrow">LIVE DATA</p>
+        <h2>Displays</h2>
+      </div>
+      @if (!displayError()) {
+        <span class="live-indicator"><span class="status-dot"></span>Live</span>
+      }
+    </div>
+    @if (displayError()) {
+      <p class="error-message" role="alert">Display status is unavailable.</p>
+    }
+    @if (!displayError() && displayDevices().length > 0) {
+      <ul class="data-list display-list">
+        @for (display of displayDevices(); track display.id) {
+          <li class="display-entry">
+            <span class="display-name">{{ display.id }}</span>
+            @if (!display.statusUnavailable) {
+              <pre class="display-preview">{{ display.resolvedText === null ? 'Waiting for display update…' : display.resolvedText }}</pre>
+            } @else {
+              <span class="empty-state">Status unavailable</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+    @if (!displayError() && displayDevices().length === 0) {
+      <p class="empty-state">No displays configured.</p>
+    }
+  </article>
+
+  <article class="detail-card">
+    <div class="section-heading compact">
+      <div>
         <p class="eyebrow">PIN STATE</p>
         <h2>GPIO channels</h2>
       </div>

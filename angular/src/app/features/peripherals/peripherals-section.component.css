@@ -1,0 +1,31 @@
+.display-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.display-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.display-name {
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.display-preview {
+  max-height: 90px;
+  overflow: auto;
+  margin: 0;
+  padding: 7px;
+  border-radius: 5px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--divider);
+  color: var(--text-primary);
+  font: 10px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

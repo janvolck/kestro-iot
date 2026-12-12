@@ -159,16 +159,6 @@
                         </div>
                       }
                       @if (liveDevice(category.id, device.id); as live) {
-                        @if (category.id === 'displays' && !live.statusUnavailable) {
-                          <span class="display-preview-label"
-                            >
-                            Resolved display text
-                          </span>
-                        }
-                        @if (category.id === 'displays' && !live.statusUnavailable) {
-                          <pre class="display-preview"
-                          >{{ live.resolvedText === null ? 'Waiting for display update…' : live.resolvedText }}</pre>
-                        }
                         @if (category.id !== 'displays' && !live.statusUnavailable
                           && live.liveReadings?.length) {
                           <div class="device-summary-details"
