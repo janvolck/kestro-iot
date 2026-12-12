@@ -14,9 +14,9 @@
     <div class="section-heading compact">
       <div>
         <p class="eyebrow">LIVE DATA</p>
-        <h2>Sensor readings</h2>
+        <h2>Live data</h2>
       </div>
-      @if (!sensorError()) {
+      @if (!sensorError() || !displayError()) {
         <span class="live-indicator"><span class="status-dot"></span>Live</span>
       }
     </div>
@@ -37,18 +37,8 @@
         {{ lastChecked() ? 'No sensor readings have been reported yet.' : 'Waiting for sensor data…' }}
       </p>
     }
-  </article>
 
-  <article class="detail-card">
-    <div class="section-heading compact">
-      <div>
-        <p class="eyebrow">LIVE DATA</p>
-        <h2>Displays</h2>
-      </div>
-      @if (!displayError()) {
-        <span class="live-indicator"><span class="status-dot"></span>Live</span>
-      }
-    </div>
+    <h3 class="subsection-heading">Displays</h3>
     @if (displayError()) {
       <p class="error-message" role="alert">Display status is unavailable.</p>
     }
