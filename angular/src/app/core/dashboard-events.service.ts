@@ -1,28 +1,46 @@
 import { Injectable, NgZone, inject, signal } from '@angular/core';
-import { Observable, Subject, merge, timer } from 'rxjs';
-import { map, shareReplay } from 'rxjs/operators';
+import { BehaviorSubject, Observable, Subject, merge, timer } from 'rxjs';
+import { distinctUntilChanged, map, shareReplay, switchMap, take } from 'rxjs/operators';
 
 const KNOWN_TOPICS = ['hello', 'peripherals', 'network', 'configuration', 'status', 'logs'] as const;
 
+export type RefreshInterval = 1 | 5 | 10 | 15 | 20 | 25 | 30;
+
+const BURST_INTERVAL_MS = 250;
+const BURST_TICKS = 8; // 8 x 250ms = 2s of rapid refresh after an event
+
 /**
- * Event-driven dashboard updates.
+ * Event-driven dashboard updates with a configurable fallback interval.
  *
  * The backend pushes change notifications over a server-sent events stream
- * (`/api/kestro/events`). `ticks$` emits one item per backend event so
- * dashboard sections can refresh without a polling interval. A slow fallback timer keeps the dashboard roughly current
- * when the event stream is unavailable (for example in unit tests or behind
- * a proxy that does not support SSE).
+ * (`/api/kestro/events`). Every event triggers an immediate tick plus a short
+ * burst (every 250ms for 2s) so state that settles asynchronously — for example
+ * after a service restart — is picked up quickly. Between events, `ticks$`
+ * falls back to a periodic tick using the configured interval (minimum 1s).
  */
 @Injectable({ providedIn: 'root' })
 export class DashboardEventsService {
   readonly connected = signal(false);
   readonly lastEventAt = signal<Date | null>(null);
 
+  private readonly intervalSubject = new BehaviorSubject<RefreshInterval>(10);
+  readonly intervalSeconds = signal<RefreshInterval>(10);
+
   private readonly topicSubject = new Subject<string>();
+  private readonly burstSubject = new Subject<void>();
 
   readonly ticks$: Observable<string> = merge(
     this.topicSubject,
-    timer(0, 60_000).pipe(map(() => 'fallback'))
+    this.burstSubject.pipe(
+      switchMap(() => timer(BURST_INTERVAL_MS, BURST_INTERVAL_MS).pipe(
+        take(BURST_TICKS),
+        map(() => 'burst')
+      ))
+    ),
+    this.intervalSubject.pipe(
+      distinctUntilChanged(),
+      switchMap((seconds) => timer(0, seconds * 1_000).pipe(map(() => 'fallback')))
+    )
   ).pipe(
     shareReplay({ bufferSize: 1, refCount: true })
   );
@@ -40,7 +58,13 @@ export class DashboardEventsService {
         this.connected.set(true);
         this.lastEventAt.set(new Date());
         this.topicSubject.next(topic);
+        this.burstSubject.next();
       }));
     }
+  }
+
+  setInterval(seconds: RefreshInterval): void {
+    this.intervalSeconds.set(seconds);
+    this.intervalSubject.next(seconds);
   }
 }

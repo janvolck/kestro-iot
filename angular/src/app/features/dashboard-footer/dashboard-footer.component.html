@@ -12,15 +12,33 @@
     }
   </div>
 
-  <label class="theme-control">
-    <span class="theme-label">Theme</span>
-    <select [ngModel]="theme.preference()"
-      (ngModelChange)="theme.setPreference($event)"
-      name="themePreference"
-      aria-label="Color theme">
-      <option value="system">Follow system</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
-  </label>
+  <div class="footer-controls">
+    <label class="footer-select">
+      <span class="footer-select-label">Refresh every</span>
+      <select [ngModel]="events.intervalSeconds()"
+        (ngModelChange)="events.setInterval($event)"
+        name="refreshInterval"
+        aria-label="Dashboard fallback refresh interval">
+        <option [ngValue]="1">1 second</option>
+        <option [ngValue]="5">5 seconds</option>
+        <option [ngValue]="10">10 seconds</option>
+        <option [ngValue]="15">15 seconds</option>
+        <option [ngValue]="20">20 seconds</option>
+        <option [ngValue]="25">25 seconds</option>
+        <option [ngValue]="30">30 seconds</option>
+      </select>
+    </label>
+
+    <label class="footer-select">
+      <span class="footer-select-label">Theme</span>
+      <select [ngModel]="theme.preference()"
+        (ngModelChange)="theme.setPreference($event)"
+        name="themePreference"
+        aria-label="Color theme">
+        <option value="system">Follow system</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+  </div>
 </footer>

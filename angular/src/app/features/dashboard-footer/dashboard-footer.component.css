@@ -69,17 +69,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-.theme-control {
+.footer-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.footer-select {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.theme-label {
+.footer-select-label {
   color: var(--text-subtle);
 }
 
-.theme-control select {
+.footer-select select {
   appearance: none;
   padding: 4px 26px 4px 10px;
   border: 1px solid var(--border);
@@ -92,11 +98,11 @@
   cursor: pointer;
 }
 
-.theme-control select:hover {
+.footer-select select:hover {
   border-color: var(--border-strong);
 }
 
-.theme-control select:focus-visible {
+.footer-select select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
