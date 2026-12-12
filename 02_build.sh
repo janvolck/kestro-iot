@@ -16,13 +16,31 @@ if ! command -v npm >/dev/null 2>&1; then
 fi
 
 case "$(node -p '`${process.platform}:${process.arch}`')" in
-  linux:x64) esbuild_package="esbuild-linux-64" ;;
-  linux:arm64) esbuild_package="esbuild-linux-arm64" ;;
-  *) esbuild_package="" ;;
+  linux:x64)
+    esbuild_package="@esbuild/linux-x64"
+    esbuild_legacy_package="esbuild-linux-64"
+    ;;
+  linux:arm64)
+    esbuild_package="@esbuild/linux-arm64"
+    esbuild_legacy_package="esbuild-linux-arm64"
+    ;;
+  *)
+    esbuild_package=""
+    esbuild_legacy_package=""
+    ;;
 esac
 
+esbuild_binary=""
+if [[ -n "$esbuild_package" ]]; then
+  if [[ -f "$angular_dir/node_modules/$esbuild_package/bin/esbuild" ]]; then
+    esbuild_binary="$angular_dir/node_modules/$esbuild_package/bin/esbuild"
+  elif [[ -n "$esbuild_legacy_package" && -f "$angular_dir/node_modules/$esbuild_legacy_package/bin/esbuild" ]]; then
+    esbuild_binary="$angular_dir/node_modules/$esbuild_legacy_package/bin/esbuild"
+  fi
+fi
+
 if [[ ! -f "$angular_dir/node_modules/@angular/cli/bin/ng.js" ]] ||
-    [[ -n "$esbuild_package" && ! -f "$angular_dir/node_modules/$esbuild_package/bin/esbuild" ]]; then
+    [[ -n "$esbuild_package" && -z "$esbuild_binary" ]]; then
   echo "Angular dependencies are missing or for another platform; restoring them with npm ci."
   npm --prefix "$angular_dir" ci --include=optional --ignore-scripts
 fi
@@ -39,9 +57,8 @@ done
 build_temp_dir=$(mktemp -d)
 trap 'rm -rf -- "$build_temp_dir"' EXIT
 if [[ -n "$esbuild_package" ]]; then
-  esbuild_binary="$angular_dir/node_modules/$esbuild_package/bin/esbuild"
   if [[ ! -f "$esbuild_binary" ]]; then
-    echo "The platform-specific Angular build binary is missing: $esbuild_binary" >&2
+    echo "The platform-specific Angular build binary is missing: $angular_dir/node_modules/$esbuild_package/bin/esbuild" >&2
     exit 1
   fi
   cp -- "$esbuild_binary" "$build_temp_dir/esbuild"
