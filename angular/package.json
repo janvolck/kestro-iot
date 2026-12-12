@@ -10,41 +10,23 @@
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^22.3.3",
     "@angular/common": "^22.3.3",
     "@angular/compiler": "^22.3.3",
     "@angular/core": "^22.3.3",
     "@angular/forms": "^22.3.3",
     "@angular/platform-browser": "^22.3.3",
-    "@angular/platform-browser-dynamic": "^22.3.3",
     "@angular/router": "^22.3.3",
-    "rxjs": "~7.5.0",
-    "tslib": "^2.3.0",
-    "zone.js": "~0.15.1"
+    "tslib": "^2.3.0"
   },
   "devDependencies": {
     "@angular/build": "^22.3.1",
     "@angular/cli": "~22.3.1",
     "@angular/compiler-cli": "^22.3.3",
-    "@types/jasmine": "~4.0.0",
-    "istanbul-lib-instrument": "^6.0.3",
-    "jasmine-core": "~4.3.0",
-    "karma": "~6.4.0",
-    "karma-chrome-launcher": "~3.1.0",
-    "karma-coverage": "~2.2.0",
-    "karma-jasmine": "~5.1.0",
-    "karma-jasmine-html-reporter": "~2.0.0",
-    "typescript": "~6.0.3"
-  },
-  "allowScripts": {
-    "esbuild@0.15.5": true
-  },
-  "overrides": {
-    "terser": "^5.51.4",
-    "css-what": "^8.1.0",
-    "http-proxy-middleware": "^3.0.11",
-    "uuid": "^11.1.1",
-    "websocket-driver": "^0.8.3",
-    "tar": "^8.1.8"
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.2.0",
+    "rxjs": "~7.8.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.0.0",
+    "zone.js": "^0.16.4"
   }
 }

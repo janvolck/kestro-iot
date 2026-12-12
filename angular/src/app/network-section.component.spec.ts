@@ -162,7 +162,7 @@ describe('NetworkSectionComponent', () => {
 
     expect(component.isNetworkConnectionReadOnly(
       component.networkStatusConnections()[0]
-    )).toBeTrue();
+    )).toBe(true);
     expect(component.selectedNetworkConnection()).toBeNull();
   });
 
@@ -171,7 +171,7 @@ describe('NetworkSectionComponent', () => {
     auth.authorized.set(true);
     component.networkExpanded.set(false);
     component.startNetworkConnectionCreation();
-    expect(component.networkExpanded()).toBeTrue();
+    expect(component.networkExpanded()).toBe(true);
     component.patchSelected('id', 'Home Wi-Fi');
     component.networkNewSsid.set('Home');
     component.networkNewPassword.set('secure-password');
@@ -205,7 +205,7 @@ describe('NetworkSectionComponent', () => {
       ipv4_method: 'auto'
     });
 
-    expect(component.networkCreating()).toBeFalse();
+    expect(component.networkCreating()).toBe(false);
     expect(component.networkNewPassword()).toBe('');
     expect(component.selectedNetworkConnection()?.uuid).toBe('new-uuid');
     expect(component.networkSaveMessage()).toBe('Connection created');
@@ -331,7 +331,7 @@ describe('NetworkSectionComponent', () => {
     request.flush({ active: true });
 
     expect(component.networkActivationMessage()).toBe('Activation requested');
-    expect(component.networkActivationError()).toBeFalse();
+    expect(component.networkActivationError()).toBe(false);
     expect(component.networkActivatingUuid()).toBeNull();
   });
 
@@ -348,7 +348,7 @@ describe('NetworkSectionComponent', () => {
       { status: 503, statusText: 'Service Unavailable' }
     );
 
-    expect(component.networkSaving()).toBeFalse();
+    expect(component.networkSaving()).toBe(false);
     expect(component.networkSaveMessage())
       .toContain('NetworkManager permission denied');
   });

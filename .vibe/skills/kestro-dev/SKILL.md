@@ -16,13 +16,14 @@ user-invocable: true
 
 The repo may be mounted noexec: `02_build.sh` invokes `ng` through `node .../ng.js` directly — keep that pattern if the build script changes.
 
-## Angular architecture (v20, zoneless)
+## Angular architecture (v22, zoneless)
 
 - Standalone components only; no NgModule. Bootstrap in `src/main.ts` via
   `bootstrapApplication` with `provideZonelessChangeDetection()` and
   `provideHttpClient(withInterceptorsFromDi())`.
-- Zone.js is NOT in the production bundle (kept only as a karma polyfill for
-  `fakeAsync`/`tick` in specs). Do not re-add it to build polyfills.
+- Zone.js is NOT in the production bundle. It is a dev-only dependency loaded
+  through the test target's polyfills (`zone.js`, `zone.js/testing`); do not
+  re-add it to the build polyfills.
 - `src/app/core/` — services (signal-based): `theme`, `dashboard-refresh`
   (single shared polling interval), `auth-session`, `system-status`,
   `pinout-dialog`; `src/app/core/api/` — one API service per backend area.
@@ -32,7 +33,12 @@ The repo may be mounted noexec: `02_build.sh` invokes `ng` through `node .../ng.
   `dashboard-footer`. `app.component` is a thin shell. Each section owns
   its own polling/gating logic; add new sections as features here.
 - All components: standalone, `OnPush`, signal state.
-- Tests (38): `cd angular && CHROME_BIN=~/.cache/kestro-chrome/chrome-headless-shell-linux64/chrome-headless-shell npx ng test --watch=false --browsers=ChromeHeadless` (Node 26 via nvm first).
+- Tests (38) run on Vitest via the `@angular/build:unit-test` builder
+  (jsdom, no browser): `cd angular && npx ng test` (Node 26 via nvm first).
+  Specs are Vitest-flavored: use `toBe(true)` not `toBeTrue()`,
+  `expect.arrayContaining([expect.objectContaining(...)])` instead of
+  `toContain(objectContaining)`, and `vi.useFakeTimers()` +
+  `await vi.advanceTimersByTimeAsync(...)` instead of `fakeAsync`/`tick`.
 
 ## Test
 

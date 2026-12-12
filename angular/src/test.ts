@@ -1,14 +1,5 @@
-// This file is required by karma.conf.js and loads recursively all the .spec and framework files
-
+// Test setup. The @angular/build:unit-test builder initializes the Angular
+// testing environment automatically. zone.js/testing is loaded so specs can
+// use fakeAsync()/tick(); the production bundle stays zoneless.
+import 'zone.js';
 import 'zone.js/testing';
-import { getTestBed } from '@angular/core/testing';
-import {
-  BrowserDynamicTestingModule,
-  platformBrowserDynamicTesting
-} from '@angular/platform-browser-dynamic/testing';
-
-// First, initialize the Angular testing environment.
-getTestBed().initTestEnvironment(
-  BrowserDynamicTestingModule,
-  platformBrowserDynamicTesting(),
-);

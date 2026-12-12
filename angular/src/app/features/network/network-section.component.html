@@ -80,7 +80,7 @@
                 <span>{{ monitor.interface }}</span>
                 <label>
                   Display name
-                  <input type="text" [(ngModel)]="monitor.name"
+                  <input type="text" [ngModel]="monitor.name" (ngModelChange)="monitor.name = $event"
                     [name]="'networkMonitorName-' + monitor.id"
                     maxlength="64" [disabled]="networkMonitorSaving()">
                 </label>

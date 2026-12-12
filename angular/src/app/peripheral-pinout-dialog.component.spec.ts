@@ -25,8 +25,7 @@ describe('PeripheralPinoutDialogComponent', () => {
     for (const driver of supportedDrivers) {
       fixture.componentInstance.deviceType = driver;
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.peripheral-pinout-dialog'))
-        .withContext(driver)
+      expect(fixture.nativeElement.querySelector('.peripheral-pinout-dialog'), driver)
         .not.toBeNull();
     }
   });
@@ -96,13 +95,15 @@ describe('PeripheralPinoutDialogComponent', () => {
       kind: 'gpio',
       boardAliases: ['D4']
     }];
-    expect(component.peripheralToSbcWires).toContain(
-      jasmine.objectContaining({
+    expect(component.peripheralToSbcWires).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
         peripheralPin: 'Configured GPIO channel',
         peripheralSignal: 'room.light',
         hostPhysicalPin: 7,
         hostIdentifier: 'D4'
       })
+        ])
     );
 
     component.deviceType = 'dht22';
@@ -113,8 +114,9 @@ describe('PeripheralPinoutDialogComponent', () => {
       kind: 'gpio',
       boardAliases: ['D5']
     }];
-    expect(component.peripheralToSbcWires).toContain(
-      jasmine.objectContaining({
+    expect(component.peripheralToSbcWires).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
         peripheralPin: '#2',
         peripheralSignal: 'DATA',
         hostPhysicalPin: 29,
@@ -122,6 +124,7 @@ describe('PeripheralPinoutDialogComponent', () => {
         hostIdentifier: 'D5',
         tone: 'data'
       })
+        ])
     );
 
     component.deviceType = 'hc-sr04';
@@ -195,9 +198,9 @@ describe('PeripheralPinoutDialogComponent', () => {
 
     const fourBitWires = component.peripheralToSbcWires;
     expect(fourBitWires.some((wire) => wire.peripheralPin === '#11' && wire.peripheralSignal === 'DB4'))
-      .toBeTrue();
-    expect(fourBitWires.some((wire) => wire.peripheralSignal === 'DB0')).toBeFalse();
-    expect(component.configuredHostWires.some((wire) => wire.peripheralSignal === 'DB0')).toBeFalse();
+      .toBe(true);
+    expect(fourBitWires.some((wire) => wire.peripheralSignal === 'DB0')).toBe(false);
+    expect(component.configuredHostWires.some((wire) => wire.peripheralSignal === 'DB0')).toBe(false);
 
     component.settings = {
       ...component.settings,
@@ -207,8 +210,8 @@ describe('PeripheralPinoutDialogComponent', () => {
       db3: 'D13'
     };
     expect(component.peripheralToSbcWires.some((wire) => wire.peripheralPin === '#7' && wire.peripheralSignal === 'DB0'))
-      .toBeTrue();
-    expect(component.configuredHostWires.some((wire) => wire.peripheralSignal === 'DB0')).toBeTrue();
+      .toBe(true);
+    expect(component.configuredHostWires.some((wire) => wire.peripheralSignal === 'DB0')).toBe(true);
   });
 
   it('shows bare DHT22 package orientation and maps its data pin setting', () => {
@@ -252,7 +255,7 @@ describe('PeripheralPinoutDialogComponent', () => {
     expect(wire?.querySelector('.wiring-destination')?.textContent).toContain('Physical pin #7');
     expect(wire?.querySelector('.wiring-destination')?.textContent).toContain('GPIO4');
     expect(wire?.querySelector('.wiring-destination')?.textContent).toContain('D4');
-    expect(wire?.querySelector('.wiring-line')?.classList.contains('wire-data')).toBeTrue();
+    expect(wire?.querySelector('.wiring-line')?.classList.contains('wire-data')).toBe(true);
   });
 
   it('draws configured I2C peripheral pins to their mapped SBC pins', () => {

@@ -82,8 +82,8 @@ describe('ConfigurationPanelComponent', () => {
     gpioToggle.click();
     fixture.detectChanges();
     expect(gpioToggle.getAttribute('aria-expanded')).toBe('false');
-    expect(gpioContent.hidden).toBeTrue();
-    expect(sensorsContent.hidden).toBeFalse();
+    expect(gpioContent.hidden).toBe(true);
+    expect(sensorsContent.hidden).toBe(false);
     gpioToggle.click();
     fixture.detectChanges();
 

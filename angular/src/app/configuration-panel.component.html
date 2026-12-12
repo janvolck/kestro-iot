@@ -217,8 +217,8 @@
                               </select>
                             </label>
                             <label class="configuration-enabled">
-                              <input type="checkbox" [(ngModel)]="device.enabled"
-                                [ngModelOptions]="{standalone: true}" (ngModelChange)="message = ''">
+                              <input type="checkbox" [ngModel]="device.enabled"
+                                [ngModelOptions]="{standalone: true}" (ngModelChange)="device.enabled = $event; message = ''">
                               Enabled
                             </label>
                             <button type="button" class="remove-button"
@@ -230,8 +230,8 @@
                                 {{ field.label }}
                                 @if (field.control === 'select') {
                                   <select
-                                    [(ngModel)]="device.settings[field.name]"
-                                    [ngModelOptions]="{standalone: true}" (ngModelChange)="message = ''">
+                                    [ngModel]="device.settings[field.name]"
+                                    [ngModelOptions]="{standalone: true}" (ngModelChange)="device.settings[field.name] = $event; message = ''">
                                     @for (option of field.options; track option) {
                                       <option [value]="option.value">
                                         {{ option.label }}
@@ -241,8 +241,8 @@
                                 }
                                 @if (field.control !== 'select') {
                                   <input [type]="field.control || 'text'"
-                                    [(ngModel)]="device.settings[field.name]"
-                                    [ngModelOptions]="{standalone: true}" (ngModelChange)="message = ''">
+                                    [ngModel]="device.settings[field.name]"
+                                    [ngModelOptions]="{standalone: true}" (ngModelChange)="device.settings[field.name] = $event; message = ''">
                                 }
                               </label>
                             }
@@ -308,8 +308,8 @@
                                 <div class="gpio-channel">
                                   <label>
                                     Hardware pin
-                                    <select [(ngModel)]="pin.pin" [ngModelOptions]="{standalone: true}"
-                                      (ngModelChange)="message = ''">
+                                    <select [ngModel]="pin.pin" [ngModelOptions]="{standalone: true}"
+                                      (ngModelChange)="pin.pin = $event; message = ''">
                                       @for (hardwarePin of availableGpioHardwarePins(device, pin); track hardwarePin) {
                                         <option
                                           [value]="hardwarePin">
@@ -320,13 +320,13 @@
                                   </label>
                                   <label>
                                     Signal identifier
-                                    <input type="text" [(ngModel)]="pin.id" [ngModelOptions]="{standalone: true}"
-                                      placeholder="room.light" (ngModelChange)="message = ''">
+                                    <input type="text" [ngModel]="pin.id" [ngModelOptions]="{standalone: true}"
+                                      placeholder="room.light" (ngModelChange)="pin.id = $event; message = ''">
                                   </label>
                                   <label>
                                     Mode
-                                    <select [(ngModel)]="pin.settings['mode']" [ngModelOptions]="{standalone: true}"
-                                      (ngModelChange)="message = ''">
+                                    <select [ngModel]="pin.settings['mode']" [ngModelOptions]="{standalone: true}"
+                                      (ngModelChange)="pin.settings['mode'] = $event; message = ''">
                                       <option value="">Not configured</option>
                                       <option value="input">Input</option>
                                       <option value="output">Output</option>
@@ -336,8 +336,8 @@
                                   @if (pin.settings['mode'] === 'input' || pin.settings['mode'] === 'pulses') {
                                     <label>
                                       Input pull
-                                      <select [(ngModel)]="pin.settings['state']" [ngModelOptions]="{standalone: true}"
-                                        (ngModelChange)="message = ''">
+                                      <select [ngModel]="pin.settings['state']" [ngModelOptions]="{standalone: true}"
+                                        (ngModelChange)="pin.settings['state'] = $event; message = ''">
                                         <option value="">None</option>
                                         <option value="UP">Up</option>
                                         <option value="DOWN">Down</option>
