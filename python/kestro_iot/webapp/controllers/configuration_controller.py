@@ -2,6 +2,7 @@ import logging
 from typing import Optional, Protocol
 
 from flask import Blueprint, Response, abort, jsonify, request
+from ..dashboard_events import TOPIC_CONFIGURATION, TOPIC_NETWORK, TOPIC_PERIPHERALS, publish_dashboard_event
 
 from ..admin_auth import require_service_user_session
 from ...configuration.configuration_service import (
@@ -86,6 +87,8 @@ def save_peripheral_configuration() -> Response:
     try:
         _get_configuration_service().save_configuration(payload)
         logger.info("Peripheral configuration saved")
+        publish_dashboard_event(TOPIC_CONFIGURATION)
+        publish_dashboard_event(TOPIC_PERIPHERALS)
         return jsonify(status="saved", restart_required=True)
     except ConfigurationValidationError as error:
         logger.warning("Rejected invalid peripheral configuration: %s", error)
@@ -121,6 +124,7 @@ def add_monitored_network_interface() -> Response:
         )
         _sync_network_interfaces(interfaces)
         logger.info("Added monitored network interface")
+        publish_dashboard_event(TOPIC_NETWORK)
         return jsonify(interfaces)
     except ConfigurationValidationError as error:
         logger.warning("Rejected invalid monitored network interface: %s", error)
@@ -151,6 +155,7 @@ def update_monitored_network_interface(interface_id: str) -> Response:
             interfaces = service.remove_network_interface(interface_id)
             logger.info("Removed monitored network interface %s", interface_id)
         _sync_network_interfaces(interfaces)
+        publish_dashboard_event(TOPIC_NETWORK)
         return jsonify(interfaces)
     except ConfigurationValidationError as error:
         logger.warning("Rejected monitored network interface update: %s", error)

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, forkJoin, of, timer } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, finalize, switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -16,7 +16,7 @@ import {
   networkRequestError
 } from '../../core/auth-session.service';
 import { NetworkApiService } from '../../core/api/network-api.service';
-import { DashboardRefreshService } from '../../core/dashboard-refresh.service';
+import { DashboardEventsService } from '../../core/dashboard-events.service';
 
 type NetworkIpv4Method = 'auto' | 'manual' | 'link-local' | 'disabled' | 'shared';
 
@@ -48,7 +48,7 @@ export class NetworkSectionComponent {
   readonly authorized = inject(AuthSessionService).authorized;
   private readonly auth = inject(AuthSessionService);
   private readonly networkApi = inject(NetworkApiService);
-  private readonly refresh = inject(DashboardRefreshService);
+  private readonly events = inject(DashboardEventsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly networkError = signal(false);
@@ -112,10 +112,10 @@ export class NetworkSectionComponent {
       }
     });
 
-    this.refresh.interval$
+    this.events.ticks$
       .pipe(
-        switchMap((seconds) => timer(0, seconds * 1_000).pipe(
-          switchMap(() => forkJoin({
+        switchMap(() =>
+          forkJoin({
             networkStatus: this.networkApi.getStatus().pipe(catchError(() => of(null))),
             network: this.authorized()
               ? this.networkApi.getConnections()
@@ -126,8 +126,8 @@ export class NetworkSectionComponent {
                   return of(null);
                 }))
               : of(null)
-          }))
-        )),
+          })
+        ),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(({ networkStatus, network }) => {

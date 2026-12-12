@@ -24,8 +24,8 @@ The repo may be mounted noexec: `02_build.sh` invokes `ng` through `node .../ng.
 - Zone.js is NOT in the production bundle. It is a dev-only dependency loaded
   through the test target's polyfills (`zone.js`, `zone.js/testing`); do not
   re-add it to the build polyfills.
-- `src/app/core/` — services (signal-based): `theme`, `dashboard-refresh`
-  (single shared polling interval), `auth-session`, `system-status`,
+- `src/app/core/` — services (signal-based): `theme`, `dashboard-events`
+  (SSE-driven refresh ticks, no polling interval), `auth-session`, `system-status`,
   `pinout-dialog`; `src/app/core/api/` — one API service per backend area.
 - `src/app/features/<name>/` — one component per dashboard section:
   `topbar`, `login-dialog`, `host-pinout-dialog`, `overview`,

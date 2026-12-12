@@ -13,12 +13,13 @@ import {
 } from '@angular/core';
 import { DatePipe, NgClass, TitleCasePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, timer } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { catchError, filter, map, switchMap } from 'rxjs/operators';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ApplicationLogEntry } from '../../core/models/api.models';
 import { AuthSessionService } from '../../core/auth-session.service';
 import { LogsApiService } from '../../core/api/logs-api.service';
+import { DashboardEventsService } from '../../core/dashboard-events.service';
 
 @Component({
   selector: 'app-logs-section',
@@ -34,6 +35,7 @@ export class LogsSectionComponent implements AfterViewChecked {
   private readonly logsApi = inject(LogsApiService);
   private readonly auth = inject(AuthSessionService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly events = inject(DashboardEventsService);
   private logRequestGeneration = 0;
   private logScrollPending = false;
 
@@ -62,7 +64,7 @@ export class LogsSectionComponent implements AfterViewChecked {
     viewChild<ElementRef<HTMLDivElement>>('logScrollContainer');
 
   constructor() {
-    timer(2_000, 3_000)
+    this.events.ticks$
       .pipe(
         filter(() => this.authorized() && this.visible()),
         switchMap(() => this.fetchLogs()),

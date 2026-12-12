@@ -1,7 +1,19 @@
-<footer>
-  <span>Kestro IoT</span>
+<footer class="dashboard-footer">
+  <div class="footer-brand">
+    <span class="footer-logo" aria-hidden="true">K</span>
+    <span class="footer-name">Kestro&nbsp;IoT</span>
+  </div>
+
+  <div class="footer-status" [class.offline]="!live()" role="status">
+    <span class="status-dot" aria-hidden="true"></span>
+    <span class="status-text">{{ live() ? 'Live' : 'Reconnecting' }}</span>
+    @if (events.lastEventAt(); as lastEvent) {
+      <span class="status-time">Updated {{ lastEvent | date:'HH:mm:ss' }}</span>
+    }
+  </div>
+
   <label class="theme-control">
-    <span>Theme</span>
+    <span class="theme-label">Theme</span>
     <select [ngModel]="theme.preference()"
       (ngModelChange)="theme.setPreference($event)"
       name="themePreference"
@@ -9,21 +21,6 @@
       <option value="system">Follow system</option>
       <option value="light">Light</option>
       <option value="dark">Dark</option>
-    </select>
-  </label>
-  <label class="refresh-control">
-    <span>Refresh every</span>
-    <select [ngModel]="refresh.intervalSeconds()"
-      (ngModelChange)="refresh.setInterval($event)"
-      name="refreshInterval"
-      aria-label="Dashboard refresh interval">
-      <option [ngValue]="1">1 second</option>
-      <option [ngValue]="5">5 seconds</option>
-      <option [ngValue]="10">10 seconds</option>
-      <option [ngValue]="15">15 seconds</option>
-      <option [ngValue]="20">20 seconds</option>
-      <option [ngValue]="25">25 seconds</option>
-      <option [ngValue]="30">30 seconds</option>
     </select>
   </label>
 </footer>

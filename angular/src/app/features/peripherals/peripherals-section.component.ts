@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin, of, timer } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import {
   GpioPin,
@@ -15,7 +15,7 @@ import {
 import { AuthSessionService } from '../../core/auth-session.service';
 import { ConfigurationApiService } from '../../core/api/configuration-api.service';
 import { PeripheralsApiService } from '../../core/api/peripherals-api.service';
-import { DashboardRefreshService } from '../../core/dashboard-refresh.service';
+import { DashboardEventsService } from '../../core/dashboard-events.service';
 import { PinoutDialogService } from '../../core/pinout-dialog.service';
 import { SystemStatusService } from '../../core/system-status.service';
 import { ConfigurationPanelComponent } from '../../configuration-panel.component';
@@ -40,7 +40,7 @@ export class PeripheralsSectionComponent {
   private readonly pinouts = inject(PinoutDialogService);
   private readonly peripheralsApi = inject(PeripheralsApiService);
   private readonly configurationApi = inject(ConfigurationApiService);
-  private readonly refresh = inject(DashboardRefreshService);
+  private readonly events = inject(DashboardEventsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly lastChecked = signal<Date | null>(null);
@@ -58,18 +58,18 @@ export class PeripheralsSectionComponent {
   ]);
 
   constructor() {
-    this.refresh.interval$
+    this.events.ticks$
       .pipe(
-        switchMap((seconds) => timer(0, seconds * 1_000).pipe(
-          switchMap(() => forkJoin({
+        switchMap(() =>
+          forkJoin({
             details: this.configurationApi.getPeripheralDetailsSummary()
               .pipe(catchError(() => of(null))),
             gpio: this.peripheralsApi.getGpioStatus().pipe(catchError(() => of(null))),
             sensors: this.peripheralsApi.getSensors().pipe(catchError(() => of(null))),
             displayStatus: this.peripheralsApi.getDisplayStatus()
               .pipe(catchError(() => of(null)))
-          }))
-        )),
+          })
+        ),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(({ details, gpio, sensors, displayStatus }) => {

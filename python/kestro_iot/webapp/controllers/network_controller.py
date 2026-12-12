@@ -4,6 +4,7 @@ import logging
 from typing import Optional
 
 from flask import Blueprint, Response, abort, jsonify, request, session
+from ..dashboard_events import TOPIC_NETWORK, publish_dashboard_event
 
 from ..admin_auth import authenticate_service_user, require_service_user_session
 from ...network import NetworkService
@@ -201,6 +202,7 @@ def activate_network_connection(uuid: str) -> Response:
     try:
         asyncio.run(service.activate_connection(uuid))
         logger.info("Activated NetworkManager connection %s", uuid)
+        publish_dashboard_event(TOPIC_NETWORK)
         return jsonify(active=True)
     except Exception as error:
         logger.warning(
@@ -223,6 +225,7 @@ def network_connection(uuid: str) -> Response:
     service = _get_network_service()
     try:
         connection = asyncio.run(service.connection(uuid))
+        publish_dashboard_event(TOPIC_NETWORK)
         return jsonify(connection)
     except Exception as error:
         logger.warning(
@@ -300,6 +303,7 @@ def update_network_connection(uuid: str) -> Response:
     try:
         connection = asyncio.run(service.update_connection(uuid, changes))
         logger.info("Updated NetworkManager connection %s", uuid)
+        publish_dashboard_event(TOPIC_NETWORK)
         return jsonify(connection)
     except ValueError as error:
         logger.warning("Rejected invalid NetworkManager update for %s: %s", uuid, error)
@@ -327,6 +331,7 @@ def delete_network_connection(uuid: str) -> Response:
         logger.debug("Deleting NetworkManager connection %s", uuid)
         asyncio.run(service.delete_connection(uuid))
         logger.info("Deleted NetworkManager connection %s", uuid)
+        publish_dashboard_event(TOPIC_NETWORK)
         return Response(status=204)
     except Exception as error:
         logger.warning(

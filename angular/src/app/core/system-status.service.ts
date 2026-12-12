@@ -1,11 +1,11 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { forkJoin, of, Subject, timer } from 'rxjs';
+import { forkJoin, of, Subject } from 'rxjs';
 import { catchError, switchMap, takeUntil } from 'rxjs/operators';
 import { StatusApiService } from './api/status-api.service';
 import { PeripheralsApiService } from './api/peripherals-api.service';
 import { AuthSessionService } from './auth-session.service';
-import { DashboardRefreshService } from './dashboard-refresh.service';
+import { DashboardEventsService } from './dashboard-events.service';
 import { PeripheralSummary } from './models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -29,7 +29,7 @@ export class SystemStatusService {
     private readonly statusApi: StatusApiService,
     private readonly peripheralsApi: PeripheralsApiService,
     private readonly auth: AuthSessionService,
-    private readonly refresh: DashboardRefreshService
+    private readonly events: DashboardEventsService
   ) {}
 
   start(): void {
@@ -38,16 +38,16 @@ export class SystemStatusService {
     }
     this.polling = true;
 
-    this.refresh.interval$
+    this.events.ticks$
       .pipe(
-        switchMap((seconds) => timer(0, seconds * 1_000).pipe(
-          switchMap(() => forkJoin({
+        switchMap(() =>
+          forkJoin({
             application: this.statusApi.getApplicationStatus()
               .pipe(catchError(() => of(null))),
             summary: this.peripheralsApi.getSummary()
               .pipe(catchError(() => of(null)))
-          }))
-        )),
+          })
+        ),
         takeUntil(this.destroyed)
       )
       .subscribe(({ application, summary }) => {

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from flask import Blueprint, jsonify, Response
+from ..dashboard_events import TOPIC_STATUS, publish_dashboard_event
 
 from ..admin_auth import require_service_user_session
 
@@ -65,4 +66,5 @@ def restart() -> Response:
         os._exit(1)
 
     threading.Thread(target=stop_process, daemon=True).start()
+    publish_dashboard_event(TOPIC_STATUS)
     return jsonify(status="Restarting")

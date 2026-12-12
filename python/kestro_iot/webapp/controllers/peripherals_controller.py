@@ -4,6 +4,7 @@ from typing import Optional
 from flask import Blueprint, Response, abort, jsonify
 
 from ..admin_auth import require_service_user_session
+from ..dashboard_events import TOPIC_LOGS, TOPIC_PERIPHERALS, publish_dashboard_event
 from ...log_buffer import clear_application_logs, get_application_logs
 from ...peripherals.peripheral_service import PeripheralService
 
@@ -36,6 +37,7 @@ def gpio_pin_status(pin_id: str) -> Response:
 def on(pin_id: str) -> Response:
     service = _get_peripheral_service()
     service.gpio().enable(pin_id)
+    publish_dashboard_event(TOPIC_PERIPHERALS)
     return Response(status=204)
 
 
@@ -43,6 +45,7 @@ def on(pin_id: str) -> Response:
 def off(pin_id: str) -> Response:
     service = _get_peripheral_service()
     service.gpio().disable(pin_id)
+    publish_dashboard_event(TOPIC_PERIPHERALS)
     return Response(status=204)
 
 
@@ -53,6 +56,7 @@ def toggle(pin_id: str) -> Response:
     if not gpio.has_output(pin_id):
         abort(404)
     gpio.toggle(pin_id)
+    publish_dashboard_event(TOPIC_PERIPHERALS)
     return Response(status=204)
 
 
@@ -107,6 +111,7 @@ def clear_application_log_buffer() -> Response:
     if auth_error is not None:
         return auth_error
     clear_application_logs()
+    publish_dashboard_event(TOPIC_LOGS)
     return Response(status=204)
 
 

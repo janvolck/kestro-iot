@@ -8,6 +8,7 @@ from .log_buffer import configure_application_logging
 from .webapp.webserver import WebServer
 from .webapp.controllers import (
     configuration_controller,
+    events_controller,
     kestro_controller,
     network_controller,
     peripherals_controller,
@@ -55,6 +56,7 @@ def create_app(http_port: int = 8080):
     webserver.add_controller(network_controller.api)
     webserver.add_controller(configuration_controller.api)
     webserver.add_controller(peripherals_controller.api)
+    webserver.add_controller(events_controller.api)
 
     webserver.app.extensions["kestro_zeroconf_publisher"] = ZeroconfPublisher(
         http_port
