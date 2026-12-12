@@ -5,6 +5,7 @@ import logging
 from configparser import ConfigParser
 from threading import Lock, Thread
 from ..network import NetworkService
+from ..webapp.dashboard_events import TOPIC_PERIPHERALS, publish_dashboard_event
 from .display.display_manager import DisplayManager
 from .gpio.gpio_manager import GpioManager
 from .gpio.base_gpio import (
@@ -292,7 +293,10 @@ class PeripheralService:
                     "Refreshing display devices",
                     extra={"category": "displays"},
                 )
+                display_status_before = self._displays.status()
                 await self._displays.refresh(self._display_properties)
+                if self._displays.status() != display_status_before:
+                    publish_dashboard_event(TOPIC_PERIPHERALS)
 
             except PermissionError as e:
                 self._record_hardware_permission_error("Displays", e)
@@ -327,6 +331,8 @@ class PeripheralService:
             for observer in self._sensor_status_changed_observers:
                 observer(event)
 
+            publish_dashboard_event(TOPIC_PERIPHERALS)
+
     def _on_gpio_status_changed(self, event: GpioStatusChangedEvent) -> None:
         if event:
             self.__log.info(
@@ -336,6 +342,8 @@ class PeripheralService:
             )
             for observer in self._gpio_status_changed_observers:
                 observer(event)
+
+            publish_dashboard_event(TOPIC_PERIPHERALS)
 
     def _on_pin_state_changed(self, event: GpioPinStateChangedEvent) -> None:
 
@@ -350,3 +358,5 @@ class PeripheralService:
 
             for observer in self._pin_state_changed_observers:
                 observer(event)
+
+            publish_dashboard_event(TOPIC_PERIPHERALS)
