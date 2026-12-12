@@ -107,7 +107,7 @@ export class PeripheralsSectionComponent {
         this.readings.set(sensors
           ? Object.entries(sensors).map(([name, value]) => ({
               name,
-              value: this.formatValue(value)
+              value: this.formatReading(name, value)
             }))
           : []);
       });
@@ -146,6 +146,21 @@ export class PeripheralsSectionComponent {
 
   onConfigurationSessionExpired(): void {
     this.auth.expire();
+  }
+
+  formatReading(name: string, value: unknown): string {
+    if (typeof value === 'number' && Number.isFinite(value) && this.isPowerSensorReading(name)) {
+      return value.toFixed(3);
+    }
+    return this.formatValue(value);
+  }
+
+  private isPowerSensorReading(name: string): boolean {
+    const deviceId = name.slice(0, name.lastIndexOf('.'));
+    return this.peripheralModules()
+      .find((module) => module.id === 'sensors')
+      ?.deviceDetails.some((device) => device.id === deviceId && device.type === 'ina260')
+      ?? false;
   }
 
   formatValue(value: unknown): string {
@@ -260,7 +275,9 @@ export class PeripheralsSectionComponent {
       .filter(([name]) => name.startsWith(prefix))
       .map(([name, value]) => {
         const metric = name.slice(prefix.length);
-        const measurement = this.formatMeasurement(value);
+        const measurement = device.type === 'ina260' && typeof value === 'number' && Number.isFinite(value)
+          ? value.toFixed(3)
+          : this.formatMeasurement(value);
         const units: Record<string, string> = {
           humidity: '%',
           temperature: ' °C',

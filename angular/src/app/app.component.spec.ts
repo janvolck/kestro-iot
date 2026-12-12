@@ -211,8 +211,8 @@ describe('AppComponent', () => {
         expect(compiled.textContent).toContain('Humidity: 50%');
         sensorRows[1]?.click();
         fixture.detectChanges();
-        expect(compiled.textContent).toContain('Voltage: 5 V');
-        expect(compiled.textContent).toContain('Current: 0.2 A');
+        expect(compiled.textContent).toContain('Voltage: 5.000 V');
+        expect(compiled.textContent).toContain('Current: 0.200 A');
 
         const displayRow = peripheralTables[2].querySelector<HTMLButtonElement>('.peripheral-row-toggle');
         displayRow?.click();
