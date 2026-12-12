@@ -148,3 +148,32 @@ class PeripheralConfigurationServiceTests(unittest.TestCase):
                     self.config_path.read_text(encoding="utf-8"),
                     original_contents,
                 )
+
+
+class DashboardRefreshIntervalTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary_directory = tempfile.TemporaryDirectory()
+        self.config_path = Path(self.temporary_directory.name) / "kestro.ini"
+
+    def tearDown(self) -> None:
+        self.temporary_directory.cleanup()
+
+    def test_defaults_to_ten_seconds_without_kestro_section(self) -> None:
+        self.config_path.write_text("[gpio]\n", encoding="utf-8")
+        service = ConfigurationService(self.config_path)
+        self.assertEqual(service.get_dashboard_refresh_interval_seconds(), 10)
+
+    def test_reads_configured_value(self) -> None:
+        self.config_path.write_text("[kestro]\ndashboard_refresh_interval_seconds = 1\n", encoding="utf-8")
+        service = ConfigurationService(self.config_path)
+        self.assertEqual(service.get_dashboard_refresh_interval_seconds(), 1)
+
+    def test_clamps_out_of_range_values(self) -> None:
+        self.config_path.write_text("[kestro]\ndashboard_refresh_interval_seconds = 9999\n", encoding="utf-8")
+        service = ConfigurationService(self.config_path)
+        self.assertEqual(service.get_dashboard_refresh_interval_seconds(), 60)
+
+    def test_invalid_value_falls_back_to_default(self) -> None:
+        self.config_path.write_text("[kestro]\ndashboard_refresh_interval_seconds = fast\n", encoding="utf-8")
+        service = ConfigurationService(self.config_path)
+        self.assertEqual(service.get_dashboard_refresh_interval_seconds(), 10)

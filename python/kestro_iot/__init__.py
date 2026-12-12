@@ -50,6 +50,7 @@ def create_app(http_port: int = 8080):
     peripherals_controller.peripheral_service = peripheral_service
     network_controller.network_service = network_service
     configuration_controller.configuration_service = ConfigurationService(config_path)
+    kestro_controller.configuration_service = configuration_controller.configuration_service
     configuration_controller.network_service = network_service
 
     webserver.add_controller(kestro_controller.api)

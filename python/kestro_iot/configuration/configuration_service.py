@@ -1,4 +1,5 @@
 import configparser
+import logging
 import os
 import re
 import socket
@@ -60,6 +61,12 @@ _MAX_DEVICES = 64
 _MAX_PINS_PER_DEVICE = 128
 _MAX_NETWORK_INTERFACES = 32
 
+logger = logging.getLogger(__name__)
+
+DEFAULT_DASHBOARD_REFRESH_INTERVAL_SECONDS = 10
+MIN_DASHBOARD_REFRESH_INTERVAL_SECONDS = 1
+MAX_DASHBOARD_REFRESH_INTERVAL_SECONDS = 60
+
 
 class ConfigurationService:
     def __init__(self, config_path: Union[str, Path]):
@@ -89,6 +96,29 @@ class ConfigurationService:
 
     def get_network_interfaces(self) -> list[dict[str, str]]:
         return self._network_interfaces_from_parser(self._read_parser())
+
+    def get_dashboard_refresh_interval_seconds(self) -> int:
+        try:
+            parser = self._read_parser()
+        except ConfigurationFileError:
+            return DEFAULT_DASHBOARD_REFRESH_INTERVAL_SECONDS
+        if not parser.has_section("kestro"):
+            return DEFAULT_DASHBOARD_REFRESH_INTERVAL_SECONDS
+        raw = parser.get("kestro", "dashboard_refresh_interval_seconds", fallback=None)
+        if raw is None:
+            return DEFAULT_DASHBOARD_REFRESH_INTERVAL_SECONDS
+        try:
+            value = int(raw.strip())
+        except ValueError:
+            logger.warning(
+                "Invalid dashboard_refresh_interval_seconds in %s: %r; using default %d",
+                self._config_path, raw, DEFAULT_DASHBOARD_REFRESH_INTERVAL_SECONDS,
+            )
+            return DEFAULT_DASHBOARD_REFRESH_INTERVAL_SECONDS
+        return max(
+            MIN_DASHBOARD_REFRESH_INTERVAL_SECONDS,
+            min(MAX_DASHBOARD_REFRESH_INTERVAL_SECONDS, value),
+        )
 
     def save_configuration(self, payload: Any) -> None:
         try:

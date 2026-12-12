@@ -5,6 +5,7 @@ export interface ApplicationStatus {
   status: string;
   build_number?: number | null;
   device_model?: string | null;
+  dashboard_refresh_interval_seconds?: number | null;
 }
 
 export interface PeripheralSummary {

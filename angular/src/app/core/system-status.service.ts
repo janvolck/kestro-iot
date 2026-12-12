@@ -57,6 +57,10 @@ export class SystemStatusService {
           this.restartMessage.set('Application restarted');
         }
         this.applicationVersion.set(application?.version ?? '');
+        const configuredInterval = application?.dashboard_refresh_interval_seconds;
+        if (typeof configuredInterval === 'number') {
+          this.events.setInterval(configuredInterval);
+        }
         this.applicationBuildNumber.set(application?.build_number ?? null);
         this.applicationStatus.set(application?.status ?? '');
         this.lastChecked.set(new Date());

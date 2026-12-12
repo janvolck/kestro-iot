@@ -4,7 +4,8 @@ import { distinctUntilChanged, map, shareReplay, switchMap, take } from 'rxjs/op
 
 const KNOWN_TOPICS = ['hello', 'peripherals', 'network', 'configuration', 'status', 'logs'] as const;
 
-export type RefreshInterval = 1 | 5 | 10 | 15 | 20 | 25 | 30;
+const MIN_INTERVAL_SECONDS = 1;
+const MAX_INTERVAL_SECONDS = 60;
 
 const BURST_INTERVAL_MS = 250;
 const BURST_TICKS = 8; // 8 x 250ms = 2s of rapid refresh after an event
@@ -23,8 +24,8 @@ export class DashboardEventsService {
   readonly connected = signal(false);
   readonly lastEventAt = signal<Date | null>(null);
 
-  private readonly intervalSubject = new BehaviorSubject<RefreshInterval>(10);
-  readonly intervalSeconds = signal<RefreshInterval>(10);
+  private readonly intervalSubject = new BehaviorSubject<number>(10);
+  readonly intervalSeconds = signal<number>(10);
 
   private readonly topicSubject = new Subject<string>();
   private readonly burstSubject = new Subject<void>();
@@ -63,8 +64,14 @@ export class DashboardEventsService {
     }
   }
 
-  setInterval(seconds: RefreshInterval): void {
-    this.intervalSeconds.set(seconds);
-    this.intervalSubject.next(seconds);
+  setInterval(seconds: number): void {
+    if (!Number.isFinite(seconds)) {
+      return;
+    }
+    const clamped = Math.round(
+      Math.min(MAX_INTERVAL_SECONDS, Math.max(MIN_INTERVAL_SECONDS, seconds))
+    );
+    this.intervalSeconds.set(clamped);
+    this.intervalSubject.next(clamped);
   }
 }

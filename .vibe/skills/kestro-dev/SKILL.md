@@ -26,7 +26,8 @@ The repo may be mounted noexec: `02_build.sh` invokes `ng` through `node .../ng.
   re-add it to the build polyfills.
 - `src/app/core/` — services (signal-based): `theme`, `dashboard-events`
   (SSE-driven refresh ticks with a 250ms x 2s burst per event plus a
-  configurable fallback interval, min 1s), `auth-session`, `system-status`,
+  fallback interval from [kestro] dashboard_refresh_interval_seconds in
+  kestro.ini, exposed via /api/kestro/status; clamped to 1-60s, default 10s), `auth-session`, `system-status`,
   `pinout-dialog`; `src/app/core/api/` — one API service per backend area.
 - `src/app/features/<name>/` — one component per dashboard section:
   `topbar`, `login-dialog`, `host-pinout-dialog`, `overview`,

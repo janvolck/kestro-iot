@@ -9,12 +9,18 @@ from flask import Blueprint, jsonify, Response
 from ..dashboard_events import TOPIC_STATUS, publish_dashboard_event
 
 from ..admin_auth import require_service_user_session
+from ...configuration.configuration_service import (
+    DEFAULT_DASHBOARD_REFRESH_INTERVAL_SECONDS,
+    ConfigurationService,
+)
 
 api = Blueprint('kestro', __name__, url_prefix='/api/kestro')
 DEVICE_TREE_MODEL_PATH = Path('/proc/device-tree/model')
 BUILD_NUMBER_PATH = Path(__file__).resolve().parents[1] / 'static' / 'build-number.txt'
 PACKAGE_VERSION = package_version('kestro-iot')
 logger = logging.getLogger(__name__)
+
+configuration_service: Optional[ConfigurationService] = None
 
 
 def read_device_model() -> Optional[str]:
@@ -44,11 +50,18 @@ def read_build_number() -> Optional[int]:
 
 @api.route('/status')
 def status():
+    service = configuration_service
+    refresh_interval = (
+        service.get_dashboard_refresh_interval_seconds()
+        if service is not None
+        else DEFAULT_DASHBOARD_REFRESH_INTERVAL_SECONDS
+    )
     return jsonify(
         version=PACKAGE_VERSION,
         status="Running",
         device_model=read_device_model(),
         build_number=read_build_number(),
+        dashboard_refresh_interval_seconds=refresh_interval,
     )
 
 
