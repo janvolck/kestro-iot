@@ -36,3 +36,29 @@ class PeripheralServiceEventTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SensorDisplayPropertyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.service = PeripheralService(Mock())
+
+    def test_sensor_status_change_sets_per_metric_display_properties(self) -> None:
+        sensor = Mock()
+        sensor.id = "power"
+        event = SensorStatusChangedEvent(sensor, {"voltage": 12.346, "current": 0.2})
+
+        self.service._on_sensor_status_changed(event)
+
+        properties = self.service.display_properties()
+        self.assertEqual(properties["power_voltage"], 12.346)
+        self.assertEqual(properties["power_current"], 0.2)
+        self.assertNotIn("[object Object]", " ".join(properties.keys()))
+
+    def test_non_dict_status_is_ignored(self) -> None:
+        sensor = Mock()
+        sensor.id = "power"
+        event = SensorStatusChangedEvent(sensor, "bogus")
+
+        self.service._on_sensor_status_changed(event)
+
+        self.assertEqual(self.service.display_properties(), {})

@@ -325,8 +325,9 @@ class PeripheralService:
                 event.status,
                 extra={"category": "sensors"},
             )
-            property_name = f"{event}.{event.id}"
-            self.update_display_property(property_name, event.status)
+            status = event.status if isinstance(event.status, dict) else {}
+            for metric, value in status.items():
+                self.update_display_property(f"{event.id}.{metric}", value)
 
             for observer in self._sensor_status_changed_observers:
                 observer(event)
